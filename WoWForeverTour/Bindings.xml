@@ -1,0 +1,5 @@
+<Bindings>
+  <Binding name="WOWFOREVERTOUR_TOGGLE" header="WOWFOREVERTOUR" category="ADDONS">
+    WoWForeverTour_Toggle()
+  </Binding>
+</Bindings>
