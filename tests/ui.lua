@@ -1583,7 +1583,7 @@ test("game-parts", function()
   end
   -- Only the names it should have in the world of all addons.
   for k in pairs(seen.made) do check(k:find("^WoWForeverTour") or k:find("WOWFOREVERTOUR"), "a global name", k) end
-  for k in pairs(seen.read) do check(k == "WoWForeverTourDB" or k == "WoWForeverTourCharDB" or k == "TomTom" or k == "GetMinimapShape" or k == "SettingsPanel", "a global that doesn't exist", k) end
+  for k in pairs(seen.read) do check(k == "WoWForeverTourDB" or k == "WoWForeverTourCharDB" or k == "TomTom" or k == "Auctionator" or k == "GetMinimapShape" or k == "SettingsPanel", "a global that doesn't exist", k) end
   quiet("parts")
 end)
 
@@ -1672,6 +1672,116 @@ test("minimap-off", function()
   local b = WoWForeverTourMinimapButton
   check(b and b:IsShown() and near(at(), 45, 0.01), "until it is wanted again, in its old place", b and at())
   quiet("minimap off")
+end)
+
+--- Stands in for the addon: like the real one it raises an error for a bad call and says nil for what it never saw.
+local function auctionator(prices)
+  local told
+  local function good(caller) if type(caller) ~= "string" or caller == "" then error("bad caller") end end
+  Auctionator = { API = { v1 = {
+    GetAuctionPriceByItemID = function(caller, id)
+      good(caller)
+      if type(id) ~= "number" then error("bad item") end
+      if prices == "broken" then error("broken") end
+      return prices[id]
+    end,
+    GetAuctionAgeByItemID = function(caller)
+      good(caller)
+      return 2
+    end,
+    RegisterForDBUpdate = function(caller, fn)
+      good(caller)
+      told = fn
+    end,
+  } } }
+  return function() told() end
+end
+--- Some text in the window has these words in it.
+local function says(words)
+  for _, f in ipairs(M.frames) do
+    for _, r in ipairs(M.data[f].regions) do
+      local text = within(f, WoWForeverTourFrame) and M.data[r].text
+      if text and text:find(words, 1, true) then return true end
+    end
+  end
+end
+test("auctionator", function()
+  local prices = { [12811] = 71234, [13444] = 0, [12804] = 3 } -- Righteous Orb, Major Mana Potion, Powerful Mojo
+  local scan = auctionator(prices)
+  login({ db = { market = { rune = 7 } } })
+  check(not ns.plan and not ns.busy, "no plan before somebody looks")
+  open("gold")
+  local W = WoWForeverTourFrame
+  local function row(name)
+    for _, f in ipairs(M.frames) do
+      for _, r in ipairs(M.data[f].regions) do
+        if M.data[r].text == name and within(f, W) and f:GetHeight() == 30 then return f end
+      end
+    end
+  end
+  local function price(name)
+    for _, f in ipairs(M.frames) do
+      if parentOf(f) == row(name) and M.data[f].class.is.EditBox then return f:GetText(), f end
+    end
+  end
+  local market = ns.plan.cfg.market
+  check(market.orb == 7.12, "a price from Auctionator", market.orb)
+  check(market.mojo == 0.01, "never for nothing", market.mojo)
+  check(market.rune == 7, "yours comes first", market.rune)
+  check(market.living == nil and market.mana == nil and ns.Planner.PriceOf("living", market) == 6.1, "the website for the rest", market.living, market.mana)
+  check(price("Righteous Orb") == "7.12" and price("Dark Rune") == "7" and price("Living Essence") == "6.1", "in the boxes", price("Righteous Orb"), price("Dark Rune"), price("Living Essence"))
+  check(says("The prices are from Auctionator") and ns.db.market.orb == nil, "it says so, and saves nothing")
+  look("Auctionator", W)
+  -- Its tooltip.
+  local orb = row("Righteous Orb")
+  reveal(orb)
+  M.Hover(orb)
+  local tip = M.data[GameTooltip].tip
+  check(GameTooltip:IsShown() and tip[2] and tip[2].left:find("Auctionator") and tip[2].left:find("2 days ago"), "how old it is", tip[2] and tip[2].left)
+  M.Hover(nil)
+  -- The website's price is one of your own now.
+  local _, edit = price("Righteous Orb")
+  local function put(text)
+    reveal(edit)
+    M.Press(edit)
+    M.Edit(edit, text, true)
+    M.Call(edit, "OnEnterPressed")
+    settle()
+  end
+  put("3")
+  check(ns.db.market.orb == 3 and ns.plan.cfg.market.orb == 3, "the website's price, typed", ns.db.market.orb)
+  put("")
+  check(ns.db.market.orb == nil and ns.plan.cfg.market.orb == 7.12 and price("Righteous Orb") == "7.12", "an empty box is Auctionator again", ns.plan.cfg.market.orb)
+  -- After a scan.
+  local plan = ns.plan
+  scan()
+  settle()
+  check(ns.plan == plan, "nothing new, no new plan")
+  prices[12803] = 123400
+  scan()
+  settle()
+  check(ns.plan ~= plan and ns.plan.cfg.market.living == 12.34 and price("Living Essence") == "12.34", "a scan brings new prices", ns.plan.cfg.market.living)
+  Auctionator = nil
+  quiet("Auctionator")
+end)
+test("auctionator-late", function()
+  local prices = {}
+  auctionator(prices)
+  login()
+  prices[12811] = 50000
+  M.Event("PLAYER_ENTERING_WORLD", false, true)
+  open("gold")
+  check(ns.plan.cfg.market.orb == 5, "prices that come later", ns.plan.cfg.market.orb)
+  Auctionator = nil
+  quiet("late")
+end)
+test("auctionator-broken", function()
+  auctionator("broken")
+  login()
+  open("gold")
+  check(next(ns.plan.cfg.market) == nil and says("The prices are from " .. ns.Words.Day(ns.Data.checked)), "errors of Auctionator are the website's prices")
+  Auctionator = nil
+  quiet("broken")
 end)
 
 test("old-settings", function()

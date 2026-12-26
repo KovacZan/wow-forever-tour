@@ -12,7 +12,7 @@ local function has(list, x)
 end
 
 local good
---- Price of a good: yours if you typed one.
+--- Price of a good: from `own`, or the one of the website.
 function P.PriceOf(id, own)
   if not good then
     good = {}

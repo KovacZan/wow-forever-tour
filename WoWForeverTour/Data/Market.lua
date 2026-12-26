@@ -2,20 +2,20 @@
 -- Made by tools/build-data.ts from the data of wowforevertour.com. Edit it there, not here.
 local _, ns = ...
 
--- Middle of eight auction houses on the day in ns.Data.checked, in gold.
+-- Middle of eight auction houses on the day in ns.Data.checked, in gold. item is the item id, for Auctionator.
 ns.Data.goods = {
-  { id = "orb", n = "Righteous Orb", price = 3, from = "Scarlet mobs, Stratholme" },
-  { id = "living", n = "Living Essence", price = 6.1, from = "Plants, Dire Maul East and West" },
-  { id = "mana", n = "Major Mana Potion", price = 1, from = "Quartermaster Zigris always drops 5" },
-  { id = "rune", n = "Dark Rune", price = 2.1, from = "Summoners and the six lieutenants, Scholomance" },
-  { id = "heal", n = "Major Healing Potion", price = 0.25, from = "Quartermaster Zigris always drops 5" },
-  { id = "undeath", n = "Essence of Undeath", price = 0.48, from = "Undead, Stratholme and Scholomance" },
-  { id = "herb", n = "Dreamfoil and other herbs", price = 0.4, from = "Lashers, Dire Maul East" },
-  { id = "oven", n = "Blueprint: Iron Oven", price = 48, from = "Quartermaster Zigris, 1 kill in 23" },
-  { id = "silk", n = "Ironweb Spider Silk", price = 0.95, from = "Spiders, Lower Blackrock Spire" },
-  { id = "loom", n = "Blueprint: Loom", price = 12, from = "Baroness Anastari, 1 kill in 15" },
-  { id = "forge", n = "Blueprint: Master Forge", price = 30, from = "Golem Lord Argelmach, 1 kill in 22" },
-  { id = "mojo", n = "Powerful Mojo", price = 0.77, from = "Trolls, Lower Blackrock Spire" },
+  { id = "orb", item = 12811, n = "Righteous Orb", price = 3, from = "Scarlet mobs, Stratholme" },
+  { id = "living", item = 12803, n = "Living Essence", price = 6.1, from = "Plants, Dire Maul East and West" },
+  { id = "mana", item = 13444, n = "Major Mana Potion", price = 1, from = "Quartermaster Zigris always drops 5" },
+  { id = "rune", item = 20520, n = "Dark Rune", price = 2.1, from = "Summoners and the six lieutenants, Scholomance" },
+  { id = "heal", item = 13446, n = "Major Healing Potion", price = 0.25, from = "Quartermaster Zigris always drops 5" },
+  { id = "undeath", item = 12808, n = "Essence of Undeath", price = 0.48, from = "Undead, Stratholme and Scholomance" },
+  { id = "herb", item = 13463, n = "Dreamfoil and other herbs", price = 0.4, from = "Lashers, Dire Maul East" },
+  { id = "oven", item = 273115, n = "Blueprint: Iron Oven", price = 48, from = "Quartermaster Zigris, 1 kill in 23" },
+  { id = "silk", item = 14227, n = "Ironweb Spider Silk", price = 0.95, from = "Spiders, Lower Blackrock Spire" },
+  { id = "loom", item = 273124, n = "Blueprint: Loom", price = 12, from = "Baroness Anastari, 1 kill in 15" },
+  { id = "forge", item = 273113, n = "Blueprint: Master Forge", price = 30, from = "Golem Lord Argelmach, 1 kill in 22" },
+  { id = "mojo", item = 12804, n = "Powerful Mojo", price = 0.77, from = "Trolls, Lower Blackrock Spire" },
 }
 
 ns.Data.afterCut = 0.95

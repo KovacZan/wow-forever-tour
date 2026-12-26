@@ -52,7 +52,7 @@ local function tagOf(w, step, q)
   if q.shut then return "Can't be attacked yet" end
   if step.r > 0 then return W.Reals(step.r) end
   if step.bonus then
-    local each = P.Sales(ns.Data.routes[w.id].legs[q.leg].x, ns.db.market) / w.size
+    local each = P.Sales(ns.Data.routes[w.id].legs[q.leg].x, ns.Market()) / w.size
     return ("No Real, but %s each in loot"):format(W.Gold(each))
   end
   return "No Real, but needed"
@@ -363,7 +363,7 @@ local function drawNotes(slot)
   end
 
   -- What this run drops for the auction house.
-  local sum, rows = {}, {}
+  local sum, rows, market = {}, {}, ns.Market()
   for _, q in ipairs(run.steps) do
     if not q.done and not q.shut then
       local x = ns.Data.routes[w.id].legs[q.leg].x or {}
@@ -371,14 +371,14 @@ local function drawNotes(slot)
     end
   end
   for _, g in ipairs(ns.Data.goods) do
-    local each = P.PriceOf(g.id, ns.db.market)
+    local each = P.PriceOf(g.id, market)
     if sum[g.id] and sum[g.id] * each >= 0.6 then rows[#rows + 1] = { n = g.n, many = sum[g.id], each = each } end
   end
   table.sort(rows, function(a, b) return a.many * a.each > b.many * b.each end)
   if rows[1] then
     title(2, "Loot worth selling")
     for _, r in ipairs(rows) do line(gold:format(r.n, ("%s, %s each"):format(W.Often(r.many), W.Gold(r.each, 2)))) end
-    line(("Per run for the whole group, at %s. Change them on the Gold tab."):format(next(ns.db.market) and "your auction prices" or "auction prices of " .. W.Day(ns.Data.checked)), nil, true)
+    line(("Per run for the whole group, at %s. Change them on the Gold tab."):format(next(ns.db.market) and "your auction prices" or ns.HasAuctions() and "Auctionator's prices" or "auction prices of " .. W.Day(ns.Data.checked)), nil, true)
   end
   title(2, "Quests to bring")
   local any = false

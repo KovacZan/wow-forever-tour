@@ -16,7 +16,7 @@ P.MAX_HOURS = 16
 -- hours     time limit, not used for "all"
 -- pace      multiplies the clear times, 1 = average group
 -- realGold  what one Real is worth to you, in gold
--- market    your auction prices by goods id
+-- market    auction prices by goods id, the website's for what is missing
 -- start     town id, "" = capital, "door" = at the first dungeon, "@brd" = inside that wing
 -- bind      town id with an inn, "" = let the planner choose
 -- breather  minutes to sell, repair and drink between places

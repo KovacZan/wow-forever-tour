@@ -46,7 +46,7 @@ function ns.Print(text) print(("|cffffd100%s:|r %s"):format(ns.NAME, text)) end
 -- ------------------------------------------------------------------ settings
 
 local ACCOUNT = {
-  market = {}, -- your auction prices by goods id
+  market = {}, -- auction prices you typed, by goods id
   shop = {}, -- your prices for what Pix Xizzix sells
   mine = {}, -- your minutes per wing
   realGold = P.DEFAULTS.realGold,
@@ -83,7 +83,7 @@ end
 --- Settings as the planner wants them.
 function ns.Config()
   local cfg = P.Settings(ns.me.cfg)
-  cfg.market, cfg.mine, cfg.realGold = P.copy(ns.db.market), P.copy(ns.db.mine), ns.db.realGold
+  cfg.market, cfg.mine, cfg.realGold = ns.Market(), P.copy(ns.db.mine), ns.db.realGold
   return cfg
 end
 

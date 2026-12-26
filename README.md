@@ -11,7 +11,7 @@ For World of Warcraft Forever, interface 16001. English only.
 | Tour | Your five classes, goal, time limit, speed and start. Shows the order with clock times, every travel step and the world map. |
 | Dungeons | Boss order with a map for all twelve dungeons, what to skip, keys and notes. |
 | Reals | Reals you hold and looted today, which bosses pay, and what Pix Xizzix sells. |
-| Gold | Gold per hour, what a Real is worth, your own auction prices and clear times. |
+| Gold | Gold per hour, what a Real is worth, auction prices and clear times. The prices come from [Auctionator](https://www.curseforge.com/wow/addons/auctionator) if you have it, and you can type your own. |
 | Options | Towns, hearthstone, breaks, dungeons to leave out, keys you have. |
 | Tracker | A small list like the one for quests: the way to the next stop, and the bosses once you are inside. |
 | Minimap | A button on its border with the icon of the website. Click to open the window, right click for the options, drag to move it. It can be switched off in the options. |
