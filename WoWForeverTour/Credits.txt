@@ -1,6 +1,6 @@
 WoW Forever Tour, wowforevertour.com
 
-The addon is under the MIT License, Copyright (c) 2026 KovacZan. Its terms are the same as at the end of this file.
+The addon is under the MIT License, Copyright (c) 2026 KOVISOFT. Its terms are the same as at the end of this file.
 What others made is not part of that and keeps its own license:
 
 Mob positions, walking paths and drop rates are worked out from cmangos classic-db, https://github.com/cmangos/classic-db, GPL-3.0.
