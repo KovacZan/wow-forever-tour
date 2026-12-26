@@ -1,4 +1,5 @@
 * text=auto eol=lf
 *.tga binary
+*.jpg binary
 WoWForeverTour/Data/*.lua linguist-generated
 tests/golden.lua linguist-generated
