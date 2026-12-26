@@ -2,6 +2,7 @@ WoW Forever Tour, wowforevertour.com
 
 Mob positions, walking paths and drop rates are worked out from cmangos classic-db, https://github.com/cmangos/classic-db, GPL-3.0.
 Creature and encounter ids are checked with AllTheThings, https://github.com/ATTWoWAddon/AllTheThings, and Deadly Boss Mods, https://github.com/DeadlyBossMods/DBM-Dungeons.
+The icon is Crossed axes by Lorc, https://game-icons.net, CC BY 3.0, https://creativecommons.org/licenses/by/3.0/, in the colors of the website.
 Flight times are from InFlight, https://github.com/LudiusMaximus/InFlight, under this license:
 
 MIT License

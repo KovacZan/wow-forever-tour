@@ -608,6 +608,18 @@ return function(here, ui, lists)
     end
     M.LoadFiles("Blizzard_ObjectAPI", { "Mainline/UiMapPoint.lua" })
     M.LoadFiles("Blizzard_ObjectiveTracker", { "Blizzard_ObjectiveTrackerFonts.xml" })
+    -- Of the minimap only the place and the size, as in Mainline/Minimap.xml and Camelot/Minimap.lua of Blizzard_Minimap.
+    local cluster = G.CreateFrame("Frame", "MinimapCluster", G.UIParent)
+    cluster:SetFrameStrata("LOW")
+    cluster:SetSize(256, 293)
+    cluster:SetPoint("TOPRIGHT")
+    local map = G.CreateFrame("Frame", "Minimap", cluster)
+    map:EnableMouse(true)
+    map:SetSize(198, 198)
+    map:SetPoint("CENTER", cluster, "TOP", 10, -156.5)
+    local border = G.CreateFrame("Frame", "MinimapBackdrop", map)
+    border:SetSize(253, 253)
+    border:SetPoint("CENTER")
   end
   return M
 end

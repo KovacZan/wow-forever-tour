@@ -146,6 +146,10 @@ local function build(f)
     view.keys[i] = { item = q[4], text = have }
   end
   headline("On your screen", 10)
+  check("Button at the minimap", function() return ns.db.button end, function(on)
+    ns.db.button = on
+    ns.Fire("settings")
+  end, "Without it, /wft and the game's own list of addons at the minimap still open this window.")
   check("Start the tracker by itself", function() return ns.db.tracker end, function(on)
     ns.db.tracker = on
     ns.Fire("settings")

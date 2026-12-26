@@ -814,10 +814,10 @@ test("options-tab", function()
   for _, f in ipairs(targets(W)) do
     if M.data[f].class.name == "CheckButton" then
       local before, label = f:GetChecked(), plain(f.label)
-      local was = ns.Planner.Key(me.cfg) .. tostring(me.party) .. tostring(ns.db.tracker) .. tostring(ns.db.lockTracker)
+      local was = ns.Planner.Key(me.cfg) .. tostring(me.party) .. tostring(ns.db.tracker) .. tostring(ns.db.lockTracker) .. tostring(ns.db.button)
       click(f, "LeftButton", label)
       settle()
-      local now = ns.Planner.Key(me.cfg) .. tostring(me.party) .. tostring(ns.db.tracker) .. tostring(ns.db.lockTracker)
+      local now = ns.Planner.Key(me.cfg) .. tostring(me.party) .. tostring(ns.db.tracker) .. tostring(ns.db.lockTracker) .. tostring(ns.db.button)
       check(f:GetChecked() == not before and now ~= was, "check box", label)
       click(f, "LeftButton", label)
       settle()
@@ -825,7 +825,7 @@ test("options-tab", function()
       check(f:GetChecked() == before, "and back", label)
     end
   end
-  check(n == 25, "all check boxes", n)
+  check(n == 26, "all check boxes", n)
   -- Dropdowns.
   local function pick(from, to, test_)
     local d
@@ -1348,24 +1348,25 @@ test("game-parts", function()
   login()
   -- Slash commands.
   local slash = SlashCmdList.WOWFOREVERTOUR
-  check(SLASH_WOWFOREVERTOUR1 == "/tour" and SLASH_WOWFOREVERTOUR2 == "/wft", "slash commands")
+  check(SLASH_WOWFOREVERTOUR1 == "/wft" and not SLASH_WOWFOREVERTOUR2, "slash command")
   slash("")
   settle()
   local W = WoWForeverTourFrame
-  check(W:IsShown(), "/tour opens the window")
+  check(W:IsShown(), "/wft opens the window")
+  check(find("WoW Forever Tour", W), "with the name of the addon")
   slash("  ")
   check(not W:IsShown(), "and closes it")
   M.printed = {}
   slash("SHARE")
-  check(#M.printed >= 3, "/tour share")
+  check(#M.printed >= 3, "/wft share")
   slash("way")
-  check(M.world.waypoint, "/tour way")
+  check(M.world.waypoint, "/wft way")
   slash("here")
   settle()
-  check(ns.me.morning, "/tour here")
+  check(ns.me.morning, "/wft here")
   slash("track")
   M.Wait(0.3)
-  check(WoWForeverTourTracker:IsShown(), "/tour track")
+  check(WoWForeverTourTracker:IsShown(), "/wft track")
   M.printed = {}
   slash("help me")
   check(#M.printed == 5, "help", #M.printed)
@@ -1387,6 +1388,9 @@ test("game-parts", function()
   check(not GameTooltip:IsShown(), "goes away")
   WoWForeverTour_OnAddonCompartmentClick("WoWForeverTour", "LeftButton")
   check(W:IsShown(), "a click opens the window")
+  WoWForeverTour_OnAddonCompartmentClick("WoWForeverTour", "RightButton")
+  settle()
+  check(find("Keys and quest items", W), "a right click opens the options")
   -- Move the window.
   local title = W.TitleContainer
   M.Call(title, "OnDragStart", "LeftButton")
@@ -1408,7 +1412,7 @@ test("game-parts", function()
     SettingsPanel:Show()
     SettingsPanel:DisplayCategory(page)
     M.Wait(0.2)
-    local button = find("Open World Tour", SettingsPanel)
+    local button = find("Open WoW Forever Tour", SettingsPanel)
     check(button and M.Visible(button), "it is shown")
     M.world.combat = true
     click(button)
@@ -1420,8 +1424,95 @@ test("game-parts", function()
   end
   -- Only the names it should have in the world of all addons.
   for k in pairs(seen.made) do check(k:find("^WoWForeverTour") or k:find("WOWFOREVERTOUR"), "a global name", k) end
-  for k in pairs(seen.read) do check(k == "WoWForeverTourDB" or k == "WoWForeverTourCharDB" or k == "TomTom" or k == "SettingsPanel", "a global that doesn't exist", k) end
+  for k in pairs(seen.read) do check(k == "WoWForeverTourDB" or k == "WoWForeverTourCharDB" or k == "TomTom" or k == "GetMinimapShape" or k == "SettingsPanel", "a global that doesn't exist", k) end
   quiet("parts")
+end)
+
+-- What Forever has around the map itself: distance to the right and up from its middle, width and height. From
+-- EditModePresetLayoutConstants, Camelot/Minimap, Camelot/Diel and Mainline/Minimap.xml.
+local TAKEN = {
+  { "the eye of the group finder", -68, -68, 45, 45 }, { "the button for events", -101.5, 0.5, 42, 42 }, { "sun and moon", 55, 86, 42, 42 },
+  { "the plus", 88, -68, 17, 17 }, { "the minus", 72, -84, 17, 9 }, { "the mail", -60, 121.5, 32, 24 }, { "the name of the zone", 0, 145, 152, 23 },
+}
+--- Where the button is: degrees from the right side of the minimap, against the clock, and how far from its middle.
+local function at()
+  local mx, my = M.Middle(Minimap)
+  local x, y = M.Middle(WoWForeverTourMinimapButton)
+  return math.deg(math.atan2(y - my, x - mx)) % 360, math.sqrt((x - mx) ^ 2 + (y - my) ^ 2)
+end
+local function box(text)
+  for _, f in ipairs(targets(WoWForeverTourFrame)) do
+    if M.data[f].class.name == "CheckButton" and plain(f.label) == text then return f end
+  end
+end
+test("minimap", function()
+  login()
+  local b = WoWForeverTourMinimapButton
+  if not check(b and M.Visible(b), "there is a button") then return end
+  local mx, my = M.Middle(Minimap)
+  local angle, far = at()
+  check(near(angle, 155, 0.01) and near(far, 102, 0.01), "it sits on the border", angle, far)
+  local size = 42 -- with its ring
+  for _, q in ipairs(TAKEN) do
+    local dx, dy = math.abs(far * math.cos(math.rad(angle)) - q[2]), math.abs(far * math.sin(math.rad(angle)) - q[3])
+    local free = math.max(dx - (size + q[4]) / 2, dy - (size + q[5]) / 2) > 0 or q[4] == q[5] and math.sqrt(dx ^ 2 + dy ^ 2) > (size + q[4]) / 2
+    check(free, "it lies on " .. q[1], dx, dy)
+  end
+  -- The mouse.
+  click(b)
+  settle()
+  local W = WoWForeverTourFrame
+  check(W and W:IsShown(), "a click opens the window")
+  check(GameTooltip:IsShown() and GameTooltip:NumLines() == 4, "its tooltip", GameTooltip:NumLines())
+  click(b)
+  check(not W:IsShown(), "and closes it")
+  click(b, "RightButton")
+  settle()
+  check(W:IsShown() and find("Keys and quest items", W), "a right click opens the options")
+  M.Hover(nil)
+  check(not GameTooltip:IsShown(), "the tooltip goes away")
+  -- Drag it once around the map. It stays on the border, however far away the mouse is.
+  M.Hover(b)
+  M.Call(b, "OnDragStart", "LeftButton")
+  check(not GameTooltip:IsShown(), "no tooltip in the way")
+  for _, q in ipairs({ { 300, 0, 0 }, { 0, 40, 90 }, { -500, 0, 180 }, { -70, -70, 225 }, { 0, -400, 270 } }) do
+    M.mouse = { mx + q[1], my + q[2] }
+    M.Tick(0.02)
+    angle, far = at()
+    check(near(angle, q[3], 0.01) and near(far, 102, 0.01), "it follows the mouse", q[3], angle, far)
+  end
+  M.Call(b, "OnDragStop")
+  M.mouse = { mx + 100, my }
+  M.Tick(0.02)
+  check(near(at(), 270, 0.01) and near(ns.db.angle % 360, 270, 0.01), "until it is dropped", at())
+  -- Other addons make the map bigger, or square.
+  Minimap:SetSize(300, 300)
+  M.Wait(0.1)
+  check(near(select(2, at()), 153, 0.01), "a bigger map", at())
+  GetMinimapShape = function() return "SQUARE" end
+  M.Hover(b)
+  M.Call(b, "OnDragStart", "LeftButton")
+  M.mouse = { mx + 40, my + 40 }
+  M.Tick(0.02)
+  M.Call(b, "OnDragStop")
+  local x, y = M.Middle(b)
+  check(near(x - mx, 153, 0.01) and near(y - my, 153, 0.01), "the corner of a square map", x - mx, y - my)
+  M.Hover(nil)
+  -- Without it.
+  click(box("Button at the minimap"))
+  check(not ns.db.button and not b:IsShown(), "it can be switched off")
+  click(box("Button at the minimap"))
+  check(ns.db.button and b:IsShown(), "and on")
+  quiet("minimap")
+end)
+test("minimap-off", function()
+  login({ db = { button = false, angle = 45 } })
+  check(not WoWForeverTourMinimapButton, "it stays off after a login")
+  open("options")
+  click(box("Button at the minimap"))
+  local b = WoWForeverTourMinimapButton
+  check(b and b:IsShown() and near(at(), 45, 0.01), "until it is wanted again, in its old place", b and at())
+  quiet("minimap off")
 end)
 
 test("old-settings", function()

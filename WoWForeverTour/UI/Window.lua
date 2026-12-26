@@ -39,7 +39,7 @@ local function create()
   local place = ns.db.place
   if place then frame:SetPoint(place[1], UIParent, place[2], place[3], place[4]) else frame:SetPoint("CENTER", -20, 20) end
   frame:SetToplevel(true)
-  frame:SetTitle("World Tour")
+  frame:SetTitle(ns.NAME)
   frame:SetPortraitToAsset("Interface\\Icons\\INV_Misc_Coin_16")
   -- Move it by the title.
   frame:EnableMouse(true)

@@ -48,7 +48,7 @@ function ns.Clock(sec) return ns.DayTime(ns.StartClock() + (sec or 0) / 60) end
 
 --- The tour in lines that fit into chat.
 function ns.ChatLines(p)
-  local lines = { ("World Tour: %s, about %s. Hearthstones in %s."):format(W.Reals(p.reals), W.Dur(p.sec), W.Place(p.bind)) }
+  local lines = { ("%s: %s, about %s. Hearthstones in %s."):format(ns.NAME, W.Reals(p.reals), W.Dur(p.sec), W.Place(p.bind)) }
   local cur = ""
   for i, s in ipairs(p.stops) do
     local wings = ""
@@ -90,7 +90,7 @@ end
 function ns.Waypoint(way, name)
   local x, y = way.x / 100, way.y / 100
   if TomTom and TomTom.AddWaypoint then
-    TomTom:AddWaypoint(way.map, x, y, { title = name, from = "WoW Forever Tour" })
+    TomTom:AddWaypoint(way.map, x, y, { title = name, from = ns.NAME })
   elseif C_Map.CanSetUserWaypointOnMap(way.map) and C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(way.map, x, y)) then
     C_SuperTrack.SetSuperTrackedUserWaypoint(true) -- without this it is only a pin on the map
   else

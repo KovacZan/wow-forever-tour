@@ -2,6 +2,8 @@
 local ADDON, ns = ...
 local P = ns.Planner
 
+ns.NAME = "WoW Forever Tour" -- as in the TOC file
+
 -- ------------------------------------------------------------------ messages between the files
 
 local listeners = {}
@@ -39,7 +41,7 @@ function ns.Readable(...)
   return true
 end
 
-function ns.Print(text) print("|cffffd100World Tour:|r " .. text) end
+function ns.Print(text) print(("|cffffd100%s:|r %s"):format(ns.NAME, text)) end
 
 -- ------------------------------------------------------------------ settings
 
@@ -51,6 +53,7 @@ local ACCOUNT = {
   farm = 80, -- gold per hour you make alone
   tracker = true,
   lockTracker = false,
+  button = true, -- at the minimap
 }
 local CHARACTER = {
   cfg = {},
@@ -59,9 +62,9 @@ local CHARACTER = {
   party = true, -- take the classes from the party
   resetAt = 0,
 }
--- And what may be missing: where the windows are, the inn of your hearthstone, and everything about today.
+-- And what may be missing: where things are on your screen, the inn of your hearthstone, and everything about today.
 local KIND = {
-  place = "table", trackerPlace = "table", folded = "boolean", inn = "table",
+  place = "table", trackerPlace = "table", angle = "number", folded = "boolean", inn = "table",
   clock = "number", began = "number", morning = "table", track = "boolean", shy = "boolean", met = "boolean",
 }
 

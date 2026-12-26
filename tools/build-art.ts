@@ -1,4 +1,5 @@
-// Draws the small pictures the game doesn't have: the two new dungeons, and a line, a dot and an arrow for the maps.
+// Draws the small pictures the game doesn't have: the icon of the website, the two new dungeons, and a line, a dot and an
+// arrow for the maps.
 //
 //   node tools/build-art.ts ../wow-forever-tour-website
 //
@@ -22,6 +23,9 @@ async function save(name: string, picture: any, width: number, height: number): 
   writeFileSync(join(out, `${name}.tga`), file);
   console.log(`${name}.tga ${width} x ${height}, ${(file.length / 1024).toFixed(0)} KB`);
 }
+
+// For the minimap and the list of addons. Drawn four times as big first, for smooth edges.
+await save('Icon', sharp(join(site, 'public/favicon.svg'), { density: (72 * 256) / 592 }).resize(64, 64), 64, 64);
 
 // The part of the 1600 x 900 scene that still says something in a small row: 175 to 95, like the pictures of the game.
 const CROP: Record<string, [left: number, top: number, width: number]> = { bmh: [560, 270, 980], sht: [500, 90, 1010] };
