@@ -36,6 +36,14 @@ local function dayOf(id)
   return perDay[id] or 0
 end
 
+--- What it says above the prices of the drops.
+local function origin(auctions)
+  local day = W.Day(ns.Data.checked)
+  return "The counts are for your whole group and a full day. " .. (auctions
+    and ("The prices are from Auctionator. What it hasn't seen has the price of %s, the middle of eight auction houses."):format(day)
+    or ("The prices are from %s, the middle of eight auction houses."):format(day)) .. " Type yours and every plan follows them."
+end
+
 -- ------------------------------------------------------------------ building
 
 local function buildChart(f)
@@ -219,8 +227,10 @@ local function buildLists(f)
   y = y + 27
   text = U.Text(page, "GameFontHighlightSmall", RIGHT - 16)
   text:SetPoint("TOPLEFT", 8, -y)
-  text:SetText(("The counts are for your whole group and a full day. The prices are from %s, the middle of eight auction houses. Type yours and every plan follows them."):format(W.Day(ns.Data.checked)))
+  -- Auctionator's prices can come later, so there is room for the longer text.
+  text:SetText(origin(true))
   y = y + text:GetStringHeight() + 8
+  view.origin = text
   view.goods = {}
   for i, q in ipairs(ns.Data.goods) do
     local b = CreateFrame("Frame", nil, page)
@@ -240,10 +250,22 @@ local function buildLists(f)
     g:SetPoint("RIGHT", -10, 0)
     g:SetText("g")
     local box = U.Number(b, 42, function(v)
-      ns.db.market[q.id] = v ~= q.price and v or nil
+      ns.db.market[q.id] = v ~= ns.Offer(q) and v or nil
       ns.Changed()
     end)
     box:SetPoint("RIGHT", g, "LEFT", -4, 0)
+    U.Tip(b, function(tip)
+      local price, from, days = ns.Offer(q)
+      GameTooltip_SetTitle(tip, q.n)
+      if from == "auctionator" then
+        local when = days and (days < 1 and ", seen today" or days < 2 and ", seen yesterday" or (", seen %d days ago"):format(days)) or ""
+        GameTooltip_AddNormalLine(tip, ("Auctionator: %s%s"):format(W.Gold(price, 2), when))
+        if q.id == "herb" then GameTooltip_AddNormalLine(tip, "This is the price of Dreamfoil.") end
+      else
+        GameTooltip_AddNormalLine(tip, ("Middle of eight auction houses on %s: %s"):format(W.Day(ns.Data.checked), W.Gold(price, 2)))
+      end
+      if ns.db.market[q.id] then GameTooltip_AddNormalLine(tip, "You typed your own price. Empty the box to use this one.") end
+    end)
     view.goods[i] = { q = q, box = box }
     y = y + 30
   end
@@ -375,7 +397,8 @@ local function refresh()
     b.reals.text:SetText(("%.1f"):format(q.reals))
     b.min:Refresh(W.Round(q.r.sec / 60))
   end
-  for _, g in ipairs(view.goods) do g.box:Refresh(ns.db.market[g.q.id] or g.q.price) end
+  view.origin:SetText(origin(ns.HasAuctions()))
+  for _, g in ipairs(view.goods) do g.box:Refresh(ns.db.market[g.q.id] or (ns.Offer(g.q))) end
   view.forget:SetShown(next(ns.db.market) ~= nil or next(ns.db.mine) ~= nil or next(ns.db.shop) ~= nil or ns.db.realGold ~= P.DEFAULTS.realGold)
 end
 ns.ShowGold = refresh

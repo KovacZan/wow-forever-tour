@@ -28,6 +28,7 @@ tests/run.sh
 ```
 
 - Creature and encounter ids are in `tools/bosses.ts`. A new boss needs one there, or nothing ticks it off.
+- Item ids of what drops sell for are in `tools/items.ts`. A new good needs one there.
 - If the planner of the website changes, change `WoWForeverTour/Planner` in the same way until the tests agree.
 - Raise the version in `WoWForeverTour/WoWForeverTour.toc`, and the interface number when the game has a new one (`/dump (select(4, GetBuildInfo()))`).
 

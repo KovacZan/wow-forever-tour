@@ -8,6 +8,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { BOSSES, INSTANCES, UI_MAPS } from './bosses.ts';
+import { ITEMS } from './items.ts';
 import { lua, plain } from './lua.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -82,9 +83,13 @@ write('Travel.lua', 'Towns, doors, roads, boats and flight times.\n-- Flight tim
 
 // ------------------------------------------------------------------ gold
 
+const goodsList = Object.entries(GOODS as Record<string, object>).map(([id, g]) => {
+  if (!ITEMS[id]) throw new Error(`No item id for ${id}`);
+  return { id, item: ITEMS[id], ...g };
+});
 const list = (o: Record<string, object>) => Object.entries(o).map(([id, v]) => ({ id, ...v }));
 write('Market.lua', 'What drops sell for, and what Reals buy.', [
-  `-- Middle of eight auction houses on the day in ns.Data.checked, in gold.\nns.Data.goods = ${lua(list(GOODS))}`,
+  `-- Middle of eight auction houses on the day in ns.Data.checked, in gold. item is the item id, for Auctionator.\nns.Data.goods = ${lua(goodsList)}`,
   `ns.Data.afterCut = ${AFTER_CUT}`,
   `ns.Data.shop = ${lua(SHOP.map(({ note, ...s }: any) => ({ ...s, note: note || undefined })))}`,
   `ns.Data.prices = ${lua(PRICES)}`,
