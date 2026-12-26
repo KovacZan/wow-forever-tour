@@ -1,0 +1,85 @@
+# Tests the addon on every push, to any branch.
+# On main it also packs the zip, keeps it under Artifacts at the bottom of the run's page,
+# and publishes it as a release if the version in the .toc has none yet.
+name: Build
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: addon
+
+      # What the tests know about the game. Fixed commits of the branch "forever",
+      # so a game patch can't break a build. Take newer ones after a patch.
+      - uses: actions/checkout@v7
+        with:
+          repository: Gethe/wow-ui-source
+          ref: 2b3f09328bec9bc7ccc08aa3a15090d0307d86ac
+          path: wow-ui-source
+      - uses: actions/checkout@v7
+        with:
+          repository: Ketho/BlizzardInterfaceResources
+          ref: bac27281b3eefc8d1cce526c96ad63a2039d41ad
+          path: BlizzardInterfaceResources
+
+      - name: Install Lua 5.1
+        run: sudo apt-get update && sudo apt-get install -y lua5.1
+
+      - name: Test
+        run: addon/tests/run.sh wow-ui-source BlizzardInterfaceResources/Resources
+
+  release:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    # One at a time, so two quick pushes can't make the same release.
+    concurrency: release
+    steps:
+      - uses: actions/checkout@v7
+
+      # The commit is in the name of the artifact, because the version stays the same between releases.
+      - name: Pack
+        id: pack
+        run: |
+          zip=$(tools/pack.sh)
+          named=${zip%.zip}-$(git rev-parse --short HEAD).zip
+          cp "$zip" "$named"
+          version=${zip#dist/WoWForeverTour-}
+          {
+            echo "zip=$zip"
+            echo "named=$named"
+            echo "tag=v${version%.zip}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload the zip
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.pack.outputs.named }}
+          archive: false
+          if-no-files-found: error
+
+      - name: Release a new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ZIP: ${{ steps.pack.outputs.zip }}
+          TAG: ${{ steps.pack.outputs.tag }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "$TAG is already released. Raise the version in WoWForeverTour.toc for a new release."
+          else
+            gh release create "$TAG" "$ZIP" --target "$GITHUB_SHA" --title "WoW Forever Tour ${TAG#v}" --generate-notes
+          fi
