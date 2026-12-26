@@ -411,6 +411,7 @@ end
 local function put(row, y)
   row:ClearAllPoints()
   row:SetPoint("TOPLEFT", 0, -y)
+  row:SetPoint("TOPRIGHT", 0, -y)
   return y + row:GetHeight()
 end
 
@@ -483,8 +484,8 @@ local function drawList(p)
     if p.skipped[w.id] then out[#out + 1] = { w.id, W.Why(p.skipped[w.id]), p.skipped[w.id] == "off" } end
   end
   view.rest:SetShown(out[1] ~= nil)
+  view.rest:ClearAllPoints()
   if out[1] then
-    view.rest:ClearAllPoints()
     view.rest:SetPoint("TOPLEFT", 8, -y)
     y = y + 16
     for _, q in ipairs(out) do

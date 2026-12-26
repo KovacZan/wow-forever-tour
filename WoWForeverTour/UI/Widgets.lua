@@ -183,16 +183,21 @@ function U.Headline(parent, text, width)
   return f
 end
 
---- An area that scrolls. Put things into `child` and call Fit with their height.
+--- An area that scrolls. Put things into `child` and call Fit with their height. As long as there is nothing to scroll,
+--- `child` also gets the room of the scroll bar: rows that are anchored on both sides fill the panel then.
 function U.Scroll(parent, width, height)
   local s = CreateFrame("ScrollFrame", nil, parent, "ScrollFrameTemplate")
   s:SetSize(width, height)
-  s.ScrollBar:SetHideIfUnscrollable(true)
+  s.ScrollBar:SetHideIfUnscrollable(false) -- Fit knows it, and the rows depend on it
   s.child = CreateFrame("Frame", nil, s)
   s.child:SetSize(width, 1)
   s:SetScrollChild(s.child)
   function s:Fit(tall)
-    self.child:SetHeight(math.max(1, tall))
+    local long = tall > height
+    local wide = long and width or width + 18
+    self.ScrollBar:SetShown(long)
+    self:SetWidth(wide)
+    self.child:SetSize(wide, math.max(1, tall))
     self:UpdateScrollChildRect()
     local most = math.max(0, tall - self:GetHeight())
     if self:GetVerticalScroll() > most then self:SetVerticalScroll(most) end
@@ -209,32 +214,48 @@ end
 
 -- ------------------------------------------------------------------ rows
 
---- A row of a list, in the style of the group finder: background, highlight, and `row:Pick(on)`.
+local ROW = "common-button-list-mid" -- the art of the group finder for its lists
+local CORNER = 12 -- of that art, in its own pixels
+local FIRST, LAST = { 0, CORNER, -CORNER }, { CORNER, -CORNER, 0 }
+
+--- An atlas in nine pieces. The game would stretch its border along with the rest: here the corners keep their shape,
+--- and only what is between them stretches.
+local function pieces(parent, layer, atlas)
+  local info = C_Texture.GetAtlasInfo(atlas)
+  local x, y = CORNER / info.width, CORNER / info.height
+  local u, v = { 0, x, 1 - x, 1 }, { 0, y, 1 - y, 1 }
+  local out = {}
+  for row = 1, 3 do
+    for col = 1, 3 do
+      local t = parent:CreateTexture(nil, layer)
+      t:SetAtlas(atlas)
+      t:SetTexCoord(u[col], u[col + 1], v[row], v[row + 1])
+      t:SetPoint("TOPLEFT", parent, (row < 3 and "TOP" or "BOTTOM") .. (col < 3 and "LEFT" or "RIGHT"), FIRST[col], -FIRST[row])
+      t:SetPoint("BOTTOMRIGHT", parent, (row < 2 and "TOP" or "BOTTOM") .. (col < 2 and "LEFT" or "RIGHT"), LAST[col], -LAST[row])
+      out[#out + 1] = t
+    end
+  end
+  return out
+end
+
+--- A row of a list, in the style of the group finder: background, highlight, and `row:Pick(on)`. It can have any height.
 function U.Row(parent, width, height)
   local b = CreateFrame("Button", nil, parent)
   b:SetSize(width, height)
-  local size = height > 60 and "large" or height > 43 and "mid2" or height > 36 and "mid" or "small"
-  local art = "common-button-list-" .. size
-  local has = U.Has(art)
-  b.back = b:CreateTexture(nil, "BACKGROUND")
-  b.back:SetAllPoints()
-  b.on = b:CreateTexture(nil, "BORDER")
-  b.on:SetAllPoints()
-  b.on:SetBlendMode("ADD")
-  local over = b:CreateTexture(nil, "HIGHLIGHT")
-  over:SetAllPoints()
-  over:SetBlendMode("ADD")
-  if has then
-    b.back:SetAtlas(art)
-    b.on:SetAtlas(art .. "-selected")
-    over:SetAtlas(art .. "-hover")
-  else
-    b.back:SetColorTexture(0, 0, 0, 0.35)
-    b.on:SetColorTexture(0.9, 0.7, 0.1, 0.22)
-    over:SetColorTexture(1, 1, 1, 0.08)
+  local function art(layer, atlas, r, g, blue, a)
+    if U.Has(ROW) then return pieces(b, layer, atlas) end
+    local t = U.Fill(b, layer, r, g, blue, a)
+    t:SetAllPoints()
+    return { t }
   end
-  b.on:Hide()
-  function b:Pick(on) self.on:SetShown(on) end
+  art("BACKGROUND", ROW, 0, 0, 0, 0.35)
+  local on, over = art("BORDER", ROW .. "-selected", 0.9, 0.7, 0.1, 0.22), art("HIGHLIGHT", ROW .. "-hover", 1, 1, 1, 0.08)
+  for _, t in ipairs(on) do t:SetBlendMode("ADD") end
+  for _, t in ipairs(over) do t:SetBlendMode("ADD") end
+  function b:Pick(now)
+    for _, t in ipairs(on) do t:SetShown(now) end
+  end
+  b:Pick(false)
   return b
 end
 

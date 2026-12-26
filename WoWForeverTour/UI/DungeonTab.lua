@@ -124,7 +124,7 @@ local function build(f)
     local b = U.Row(list, STEPS, 36)
     b.pin = b:CreateTexture(nil, "ARTWORK")
     b.pin:SetSize(36, 36)
-    b.pin:SetPoint("CENTER", b, "TOPLEFT", 17, -18)
+    b.pin:SetPoint("CENTER", b, "TOPLEFT", 19, -18)
     b.no = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     b.no:SetPoint("CENTER", b.pin)
     b.name = U.Text(b, "GameFontNormal", STEPS - 66)
@@ -141,7 +141,7 @@ local function build(f)
     b.skip = U.Link(b, "GameFontNormalSmall", function() setLeft(wing, b.group, true) end)
     b.box = CreateFrame("CheckButton", nil, b, "MinimalCheckboxTemplate")
     b.box:SetScale(0.75)
-    b.box:SetPoint("TOPRIGHT", -5, -9)
+    b.box:SetPoint("TOPRIGHT", -11, -9)
     b.box:SetScript("OnClick", function(self)
       local on = self:GetChecked() and true or false
       PlaySound(on and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_OFF)
@@ -227,26 +227,30 @@ local function drawSteps(slot)
     b.text:SetText(open and step.t or "")
     b.sell:SetText(open and pays and step.sell or "")
     b.skip:SetShown(open and step.group ~= nil and worth and not q.pass)
+    b.sell:ClearAllPoints() -- also when it stays hidden, so that it doesn't make the list longer
+    b.skip:ClearAllPoints()
     local tall = 37
     if open then
-      tall = 40 + b.text:GetStringHeight() + 6
+      tall = 40 + b.text:GetStringHeight()
       if pays and step.sell then
-        b.sell:ClearAllPoints()
+        tall = tall + 6
         b.sell:SetPoint("TOPLEFT", 34, -tall)
-        tall = tall + b.sell:GetStringHeight() + 6
+        tall = tall + b.sell:GetStringHeight()
       end
       if b.skip:IsShown() then
         local extra = cost(w.id, step.group)
         b.skip:Set(extra > 30 and ("Leave out, saves %s"):format(W.Dur(extra)) or "Leave out")
-        b.skip:ClearAllPoints()
+        tall = tall + 6
         b.skip:SetPoint("TOPLEFT", 34, -tall)
-        tall = tall + 20
+        tall = tall + 14
       end
+      tall = tall + 11 -- the border needs some of it
       top, bottom = y, y + tall
     end
     b:SetHeight(tall)
     b:ClearAllPoints()
     b:SetPoint("TOPLEFT", 0, -y)
+    b:SetPoint("TOPRIGHT", 0, -y)
     y = y + tall + 2
     marks[i] = { id = q.id, leg = q.leg, name = step.n, tag = tag, gate = not pays, got = got }
   end
@@ -254,11 +258,11 @@ local function drawSteps(slot)
 
   -- Worth a kill, but not on this run.
   view.outs:Begin()
+  view.outHead:ClearAllPoints()
   local first = true
   for _, step in ipairs(w.steps) do
     if (step.r > 0 or step.bonus) and not on[step.i] then
       if first then
-        view.outHead:ClearAllPoints()
         view.outHead:SetPoint("TOPLEFT", 8, -(y + 8))
         y, first = y + 24, false
       end
@@ -269,6 +273,7 @@ local function drawSteps(slot)
       b.back:SetShown(step.group ~= nil and ns.me.cfg.no[w.id .. ":" .. step.group] == true)
       b:ClearAllPoints()
       b:SetPoint("TOPLEFT", 0, -y)
+      b:SetPoint("TOPRIGHT", 0, -y)
       y = y + 18
     end
   end
@@ -277,13 +282,13 @@ local function drawSteps(slot)
 
   view.see:SetShown(w.see ~= nil)
   view.seeLink:SetShown(w.see ~= nil)
+  view.see:ClearAllPoints()
+  view.seeLink:ClearAllPoints()
   if w.see then
     view.see:SetText(("|cffffd100%s|r  %s"):format(w.see.n, w.see.t))
-    view.see:ClearAllPoints()
     view.see:SetPoint("TOPLEFT", 8, -(y + 8))
     y = y + 8 + view.see:GetStringHeight() + 4
     view.seeLink:Set("Show the stop in " .. ns.Wing(w.see.wing).short)
-    view.seeLink:ClearAllPoints()
     view.seeLink:SetPoint("TOPLEFT", list, "TOPLEFT", 8, -y)
     y = y + 20
   end

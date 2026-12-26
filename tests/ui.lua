@@ -125,8 +125,33 @@ local function texts(top)
 end
 local function plain(o) return (M.data[o].text:gsub("|T.-|t", "$"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 
+--- The game makes a scroll area longer when something hangs below its end. Hidden things may count there, so they do
+--- here. The bar is there exactly when there is something to scroll, and the rows never lie under it.
+local function ends(what, top)
+  for _, f in ipairs(M.frames) do
+    local s = M.data[f].scroller
+    if s and M.Visible(f) and within(f, top) then
+      local _, bottom, right = M.Rect(f)
+      local function down(o)
+        local _, b, _, t = M.Rect(o)
+        local d = M.data[o]
+        if d.class.name == "FontString" and (d.text or "") == "" then b = t end
+        check(not b or b > bottom - 0.5, what .. ": below the end of the list", M.Name(o), d.text, bottom - (b or 0))
+        for _, list in ipairs({ d.regions or {}, d.children or {} }) do
+          for _, q in ipairs(list) do down(q) end
+        end
+      end
+      down(f)
+      local bar = s.ScrollBar
+      check(bar:IsShown() == (s:GetVerticalScrollRange() > 0.5), what .. ": the scroll bar", s:GetVerticalScrollRange())
+      check(not bar:IsShown() or M.Rect(bar) > right - 1, what .. ": the scroll bar is on the rows")
+    end
+  end
+end
+
 --- Everything has its place: no text is cut off, runs into another one or leaves its window.
 local function look(what, top)
+  ends(what, top)
   local list = {}
   for _, o in ipairs(texts(top)) do
     local l, b, r, t = ink(o)
@@ -253,6 +278,37 @@ local function near(a, b, d) return math.abs(a - b) <= d end
 
 local TABS = { "tour", "dungeons", "reals", "gold", "options" }
 
+--- The game stretches its art with a row. Its border must not get thicker with that, or run through the words.
+--- `on` is what the art of a picked row has at the end of its name, "" is for every row.
+local function framed(what, on)
+  local atlas, count = "common-button-list-mid" .. on, 0
+  local art = M.Atlas(atlas)
+  for _, f in ipairs(M.frames) do
+    local parts = {}
+    for _, o in ipairs(M.Visible(f) and M.data[f].regions or {}) do
+      if M.data[o].shown and M.data[o].atlas == atlas then parts[#parts + 1] = o end
+    end
+    if parts[1] then
+      count = count + 1
+      local k, area = f:GetEffectiveScale(), 0
+      local L, B, R, T = M.Rect(f)
+      for _, o in ipairs(parts) do
+        local l, b, r, t = M.Rect(o)
+        local u0, u1, v0, v1 = unpack(M.data[o].coords or { 0, 1, 0, 1 })
+        check(u0 > 0 and u1 < 1 or near(r - l, (u1 - u0) * art.width * k, 0.01), what .. ": a border that is stretched in width", r - l)
+        check(v0 > 0 and v1 < 1 or near(t - b, (v1 - v0) * art.height * k, 0.01), what .. ": a border that is stretched in height", t - b)
+        area = area + (r - l) * (t - b)
+      end
+      check(near(area, (R - L) * (T - B), 0.1), what .. ": the art fills the row", area)
+      for _, o in ipairs(texts(f)) do
+        local l, b, r, t = ink(o)
+        check(l > L + 6 * k and r < R - 6 * k and b > B + 6 * k and t < T - 5 * k, what .. ": words on the border", plain(o), l - L, B - b, R - r, T - t)
+      end
+    end
+  end
+  return count
+end
+
 --- Every tab, every dungeon and every boss, with nothing cut off or on top of something else.
 local function layout(more)
   return function()
@@ -264,6 +320,7 @@ local function layout(more)
     for _, id in ipairs(TABS) do
       open(id)
       look(id, W)
+      if more.art == "c60" and (id == "tour" or id == "dungeons" or id == "reals") then check(framed(id, "") > 5, id .. ": rows") end
       quiet(id)
     end
     for _, w in ipairs(ns.Data.wings) do
@@ -274,6 +331,7 @@ local function layout(more)
         ns.OpenWing(w.id, i)
         settle()
         look(w.id .. " step " .. i, W)
+        if more.art == "c60" then check(framed(w.id .. " step " .. i, "-selected") == 2, w.id .. ": the dungeon and the boss are picked") end
       end
       click(find("Notes"))
       settle()

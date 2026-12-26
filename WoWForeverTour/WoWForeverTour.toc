@@ -2,7 +2,7 @@
 ## Title: WoW Forever Tour
 ## Notes: Plans the fastest way to every dungeon boss that drops Tarnished Undermine Reals.
 ## Author: wowforevertour.com
-## Version: 1.0.1
+## Version: 1.0.2
 ## Category: Dungeons
 ## IconTexture: Interface\Icons\INV_Misc_Coin_16
 ## SavedVariables: WoWForeverTourDB
