@@ -1,0 +1,55 @@
+# Tests and packs the addon on every push, to any branch.
+# The zip is at the bottom of the run's page, under Artifacts.
+name: Build
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: addon
+
+      # What the tests know about the game. Fixed commits of the branch "forever",
+      # so a game patch can't break a build. Take newer ones after a patch.
+      - uses: actions/checkout@v7
+        with:
+          repository: Gethe/wow-ui-source
+          ref: 2b3f09328bec9bc7ccc08aa3a15090d0307d86ac
+          path: wow-ui-source
+      - uses: actions/checkout@v7
+        with:
+          repository: Ketho/BlizzardInterfaceResources
+          ref: bac27281b3eefc8d1cce526c96ad63a2039d41ad
+          path: BlizzardInterfaceResources
+
+      - name: Install Lua 5.1
+        run: sudo apt-get update && sudo apt-get install -y lua5.1
+
+      - name: Test
+        run: addon/tests/run.sh wow-ui-source BlizzardInterfaceResources/Resources
+
+      # The commit is in the name, because the version stays the same between releases.
+      - name: Pack
+        id: pack
+        run: |
+          zip=$(addon/tools/pack.sh)
+          named=${zip%.zip}-$(git -C addon rev-parse --short HEAD).zip
+          mv "addon/$zip" "addon/$named"
+          echo "zip=addon/$named" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the zip
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.pack.outputs.zip }}
+          archive: false
+          if-no-files-found: error
