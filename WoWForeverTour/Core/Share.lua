@@ -86,13 +86,13 @@ end
 
 -- ------------------------------------------------------------------ waypoints
 
---- Put a pin at a place on the map. Uses TomTom if you have it.
+--- Put a pin at a place on the map, and the game's marker on the screen that points to it. Uses TomTom if you have it.
 function ns.Waypoint(way, name)
   local x, y = way.x / 100, way.y / 100
   if TomTom and TomTom.AddWaypoint then
     TomTom:AddWaypoint(way.map, x, y, { title = name, from = "WoW Forever Tour" })
-  elseif C_Map.CanSetUserWaypointOnMap(way.map) then
-    C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(way.map, x, y))
+  elseif C_Map.CanSetUserWaypointOnMap(way.map) and C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(way.map, x, y)) then
+    C_SuperTrack.SetSuperTrackedUserWaypoint(true) -- without this it is only a pin on the map
   else
     ns.Print(("%s: %s %.1f, %.1f"):format(name, ns.MapName(way.map), way.x, way.y))
     return
@@ -132,9 +132,22 @@ ns.PIX = { map = 1434, x = 28.4, y = 75.8 }
 
 -- ------------------------------------------------------------------ plan from here
 
---- Town of your side that is closest to you, if you are outside.
-local function nearest()
+-- Maps of the big cities. A place in there can be far from the flight master.
+local CITY = {
+  [1453] = "stormwind", [1455] = "ironforge", [1457] = "darnassus",
+  [1454] = "orgrimmar", [1456] = "thunderbluff", [1458] = "undercity",
+}
+
+--- A town for your side?
+local function open(id)
+  local h = ns.Data.travel.hubs[id]
+  return h and (h.f == ns.me.cfg.faction or h.f == "B")
+end
+
+--- Town of your side that is closest to you, if you are outside. With `reach` it has to have an inn, and to be within that many yards.
+local function nearest(reach)
   local map = C_Map.GetBestMapForUnit("player")
+  if map and open(CITY[map]) then return CITY[map] end
   local at = map and C_Map.GetPlayerMapPosition(map, "player")
   if not at then return nil end
   local continent, pos = C_Map.GetWorldPosFromMapPos(map, at)
@@ -142,23 +155,32 @@ local function nearest()
   local best, dist
   for _, id in ipairs(ns.Data.travel.hubOrder) do
     local h = ns.Data.travel.hubs[id]
-    if h.c == continent and (h.f == ns.me.cfg.faction or h.f == "B") then
+    if h.c == continent and open(id) and (h.inn or not reach) then
       local d = (h.x - pos.x) ^ 2 + (h.y - pos.y) ^ 2
-      if not dist or d < dist then best, dist = id, d end
+      if d < (dist or (reach or math.huge) ^ 2) then best, dist = id, d end
     end
   end
   return best
 end
 
---- Inn your hearthstone points to, if the tour knows it.
+--- Inn your hearthstone points to, if the tour knows it. The game only gives the name of the place around the inn, like
+--- "Valley of Strength", in its own language. So the town counts that you were in when you set it, and before that the name.
 function ns.MyInn()
-  local name = GetBindLocation()
-  if not name then return nil end
+  local name, inn = GetBindLocation(), ns.me.inn
+  if inn and inn.name == name and open(inn.id) then return inn.id end
   for _, id in ipairs(ns.Data.travel.hubOrder) do
     local h = ns.Data.travel.hubs[id]
-    if h.inn and h.n == name and (h.f == ns.me.cfg.faction or h.f == "B") then return id end
+    if h.inn and open(id) and name:sub(1, #h.n) == h.n then return id end -- "Stormwind City" is Stormwind
   end
 end
+ns.Game("HEARTHSTONE_BOUND", function()
+  local id = nearest(400)
+  -- A moment later the new name is there for sure.
+  C_Timer.After(0.5, function()
+    ns.me.inn = id and { name = GetBindLocation(), id = id } or nil
+    ns.Fire("settings")
+  end)
+end)
 
 --- Plan what is left of the day, from the dungeon or town you are in.
 function ns.FromHere()

@@ -455,6 +455,57 @@ test("tour-tab", function()
   end
 end)
 
+--- The pictures of the continents fill their place, and every stop sits where the game says that it is.
+for _, q in ipairs({
+  { "classic", {} },
+  { "large", { picture = { 3840, 2560 } } }, -- like most maps of today
+  { "moved", { picture = { 2004, 1336 }, lands = { [1414] = { 1, 14100, 19500, 28000, 42000 }, [1415] = { 0, 11176.3, 18172, 27149.7, 40741.2 } } } },
+}) do
+  test("map-" .. q[1], function()
+    login(q[2])
+    open("tour")
+    local W, T = WoWForeverTourFrame, ns.Data.travel
+    local on = {} -- for each continent the corners of its picture on the screen
+    for c, name in pairs({ [1] = "Kalimdor", [0] = "Azeroth" }) do
+      local tiles = {}
+      for _, f in ipairs(M.frames) do
+        for _, o in ipairs(M.data[f].regions) do
+          local no = tostring(M.data[o].file or ""):match("WorldMap\\" .. name .. "\\" .. name .. "(%d+)$")
+          if no and within(f, W) then tiles[tonumber(no)] = o end
+        end
+      end
+      local wide, tall = unpack(M.world.picture)
+      local cols, rows = math.ceil(wide / 256), math.ceil(tall / 256)
+      if not check(#tiles == cols * rows, name .. ": all tiles", #tiles) then return end
+      local canvas = parentOf(tiles[1])
+      local L, B, R, U = M.Rect(canvas)
+      local l, _, _, t = M.Rect(tiles[1])
+      local _, b, r = M.Rect(tiles[#tiles])
+      -- The last tiles are only partly filled.
+      check(near(l, L, 0.1) and near(t, U, 0.1), name .. ": the first tile", l, L, t, U)
+      check(near(r, L + (R - L) * cols * 256 / wide, 0.1) and near(b, U - (U - B) * rows * 256 / tall, 0.1), name .. ": the last tile", r, b)
+      on[c] = { L, U, R - L, U - B, { window(tiles[1]) } }
+    end
+    local count = 0
+    for _, f in ipairs(M.frames) do
+      if f.stop and f.no and M.Visible(f) and within(f, W) then
+        local s = ns.plan.stops[f.stop].stop
+        local at = T.hubs[s.entry] or T.doors[s.entry]
+        local land, p = M.world.lands[at.c == 1 and 1414 or 1415], on[at.c]
+        local x, y = M.Middle(f)
+        local X, Y = p[1] + (land[3] - at.y) / land[5] * p[3], p[2] - (land[2] - at.x) / land[4] * p[4]
+        check(near(x, X, 0.5) and near(y, Y, 0.5), "stop " .. f.stop .. " is where it belongs", x, X, y, Y)
+        local l, b, r, t = unpack(p[5])
+        check(x > l + 5 and x < r - 5 and y > b + 5 and y < t - 5, "and it is in sight", x, y)
+        count = count + 1
+      end
+    end
+    check(count == #ns.plan.stops, "every stop has a pin", count)
+    look("tour", W)
+    quiet("map")
+  end)
+end
+
 test("dungeon-tab", function()
   login()
   open("dungeons")
@@ -987,6 +1038,7 @@ test("waypoints", function()
   local w = ns.Wing(ns.plan.stops[1].stop.parts[1].run.id)
   local p = M.world.waypoint
   check(p and p[1] == w.way.map and near(p[2] * 100, w.way.x, 1e-6) and near(p[3] * 100, w.way.y, 1e-6), "the first dungeon", w.id)
+  check(M.world.marker, "with a marker on the screen that points there")
   for _, s in ipairs(w.steps) do
     if s.r > 0 then ns.SetLooted(w.id, s.i, true) end
   end
@@ -995,6 +1047,12 @@ test("waypoints", function()
   M.world.noWaypoints, M.world.waypoint, M.printed = true, nil, {}
   ns.WaypointNext()
   check(not M.world.waypoint and #M.printed == 1 and M.printed[1]:find("%d%d%.%d, %d%d%.%d"), "in words where the map takes no waypoint", M.printed[1])
+  local set = C_Map.SetUserWaypoint
+  C_Map.SetUserWaypoint = function() return false end
+  M.world.noWaypoints, M.world.marker, M.printed = nil, nil, {}
+  ns.WaypointNext()
+  check(not M.world.marker and #M.printed == 1 and not M.printed[1]:find("Waypoint set", 1, true), "and where the game turns it down", M.printed[1])
+  C_Map.SetUserWaypoint = set
   local got
   TomTom = { AddWaypoint = function(_, map, x, y, more) got = { map, x, y, more.title } end }
   ns.WaypointNext()
@@ -1086,18 +1144,42 @@ test("tracker", function()
   local T = WoWForeverTourTracker
   check(T and T:IsShown() and me.track, "the tracker is there")
   look("planning", T)
+  -- Where the game has the party, the raid and the target frame at first, from the left and from the top.
+  for _, q in ipairs({ { "party", 22, 147, 142, 399 }, { "raid", 22, 145, 270, 419 }, { "target", 250, 4, 482, 150 } }) do
+    local l, b, r, t = M.Rect(T)
+    check(l >= q[4] or r <= q[2] or M.height - t >= q[5] or M.height - b <= q[3], "it doesn't cover the frames of the " .. q[1], l, M.height - t)
+  end
+  -- From here on at the edge of the screen: nothing of the window lies on top of it there.
+  T:ClearAllPoints()
+  T:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, -170)
   settle()
   local function lines()
     local out = {}
     for _, o in ipairs(texts(T)) do out[#out + 1] = plain(o) end
     return table.concat(out, " / ")
   end
-  check(lines():find("Stop 1 of 7: ", 1, true) and lines():find("Set your hearthstone in Stonard", 1, true), "the way to the first stop", lines())
+  check(lines():find("Stop 1 of 7: ", 1, true) and lines():find("Set your hearthstone in Stonard / It points to Orgrimmar now", 1, true), "the way to the first stop", lines())
   look("outside", T)
-  M.world.bind = "Stonard"
-  M.Event("HEARTHSTONE_BOUND")
-  M.Wait(0.3)
-  check(not lines():find("Set your hearthstone", 1, true), "the hearthstone is set", lines())
+  --- Set the hearthstone at a place of this name.
+  local function bind(place, map, spot)
+    M.world.bind, M.world.map, M.world.spot = place, map, spot
+    M.Event("HEARTHSTONE_BOUND")
+    M.Wait(1)
+  end
+  bind("Some Farm", 1435, { 0, -9900, -3300 })
+  check(lines():find("Set your hearthstone in Stonard / It points to Some Farm now", 1, true) and not ns.MyInn(), "an inn that is in no town of the tour", lines())
+  look("another inn", T)
+  bind("Steinard", 1435, { 0, -10480, -3260 })
+  check(not lines():find("Set your hearthstone", 1, true) and ns.MyInn() == "stonard", "the hearthstone is set, whatever the game calls the place", lines())
+  M.world.bind = "Orgrimmar"
+  check(ns.MyInn() == "orgrimmar", "the name counts if it was set elsewhere since", ns.MyInn())
+  bind("Valley of Strength", 1454, { 1, 1630, -4440 })
+  check(ns.MyInn() == "orgrimmar", "the inn of a city", ns.MyInn())
+  bind("Hidden Path", 1454, { 1, 9999, 9999 })
+  check(ns.MyInn() == "orgrimmar", "anywhere in the city", ns.MyInn())
+  bind("", nil, { 1, 0, 0 })
+  check(not ns.MyInn(), "nobody knows where you are", ns.MyInn())
+  bind("Stonard", 1435, { 0, -10480, -3260 })
   for _, w in ipairs(ns.Data.wings) do
     enter(w.id)
     look("inside " .. w.id, T)
@@ -1237,15 +1319,28 @@ test("game-parts", function()
   local x, y = M.Middle(title)
   check(M.At(x, y, "mouse") == title, "nothing covers the title")
   W:Hide()
-  -- The page in the options of the game.
+  -- The page in the options of the game. Three things its window uses are not in the stand-in.
+  SmartNavigation, UpdateMicroButtons = setmetatable({}, { __index = function() return function() end end }), function() end
+  local tutorial = SettingsPanel:GetSettingsList().Header.TutorialButton
+  function tutorial:SetShown(on) if on then self:Show() else self:Hide() end end
   local page
-  for _, f in ipairs(M.frames) do
-    if M.data[f].label and M.data[f].label:GetText() == "Open World Tour" then page = f end
+  for _, c in ipairs(SettingsPanel:GetAllCategories()) do
+    if c:GetName() == "WoW Forever Tour" then page = c end
   end
-  check(page, "a page in the options")
-  SettingsPanel = SettingsPanel or CreateFrame("Frame", "SettingsPanel", UIParent)
-  M.Press(page)
-  check(W:IsShown(), "its button opens the window")
+  if check(page, "a page in the options") then
+    SettingsPanel:Show()
+    SettingsPanel:DisplayCategory(page)
+    M.Wait(0.2)
+    local button = find("Open World Tour", SettingsPanel)
+    check(button and M.Visible(button), "it is shown")
+    M.world.combat = true
+    click(button)
+    check(W:IsShown() and SettingsPanel:IsShown(), "its button opens the window, also in a fight")
+    W:Hide()
+    M.world.combat = false
+    click(button)
+    check(W:IsShown() and not SettingsPanel:IsShown(), "and closes the options")
+  end
   -- Only the names it should have in the world of all addons.
   for k in pairs(seen.made) do check(k:find("^WoWForeverTour") or k:find("WOWFOREVERTOUR"), "a global name", k) end
   for k in pairs(seen.read) do check(k == "WoWForeverTourDB" or k == "WoWForeverTourCharDB" or k == "TomTom" or k == "SettingsPanel", "a global that doesn't exist", k) end
@@ -1425,6 +1520,12 @@ for seed = 1, MONKEYS or 4 do
       elseif dice <= 93 then
         ns.FromHere()
         what = "from here"
+      elseif dice <= 94 then
+        local T = ns.Data.travel
+        local hub = T.hubs[any(T.hubOrder)]
+        M.world.bind, M.world.spot = any({ hub.n, "Somewhere" }), { hub.c, hub.x + 50, hub.y }
+        M.Event("HEARTHSTONE_BOUND")
+        what = "hearthstone " .. hub.n
       elseif dice <= 95 then
         M.Tick(M.world.reset + 10)
         what = "a new day"

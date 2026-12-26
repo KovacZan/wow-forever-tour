@@ -350,7 +350,7 @@ local function build(f)
     { "Share", "Send the tour to your group", "Writes the stops into party chat. Without a group only you see them.", ns.Share },
     { "Track", "Keep the tour on your screen", "A small list like the quest tracker: the way to the next stop, and the bosses once you are inside.",
       function() ns.Track(not ns.me.track) end },
-    { "Waypoint", "Point to the next dungeon", "Sets a waypoint at the entrance of the next stop. Uses TomTom if you have it.", ns.WaypointNext },
+    { "Waypoint", "Point to the next dungeon", "Sets a waypoint at the entrance of the next stop, with a marker on your screen that points there. Uses TomTom if you have it.", ns.WaypointNext },
     { "Replan", "Plan the rest from here", "Leaves out what you looted today, and starts from the dungeon or town you are in, with your hearthstone as it is now.", ns.FromHere },
   }
   for i, q in ipairs(row) do

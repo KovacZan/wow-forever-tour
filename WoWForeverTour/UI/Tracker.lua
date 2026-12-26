@@ -28,8 +28,8 @@ local function create()
   frame = CreateFrame("Frame", "WoWForeverTourTracker", UIParent)
   frame:SetSize(WIDTH, 60)
   frame:SetFrameStrata("LOW")
-  local place = ns.db.trackerPlace
-  if place then frame:SetPoint(place[1], UIParent, place[2], place[3], place[4]) else frame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 24, -170) end
+  local place = ns.db.trackerPlace or { "TOPLEFT", "TOPLEFT", 280, -190 } -- at first right of the party and raid frames
+  frame:SetPoint(place[1], UIParent, place[2], place[3], place[4])
 
   local head = CreateFrame("Button", nil, frame)
   head:SetSize(WIDTH, 28)
@@ -163,7 +163,10 @@ local function outside(p, i)
   headline(("Stop %d of %d: %s"):format(i, #p.stops, ns.PlaceOf(s.stop.loc).name))
   local t = s.travel
   local set = i == 1 and p.start:sub(1, 1) ~= "@" and p.bind ~= "" and ns.MyInn() ~= p.bind
-  if set then line(("Set your hearthstone in %s"):format(W.Place(p.bind))) end
+  if set then
+    local now = GetBindLocation()
+    line(("Set your hearthstone in %s"):format(W.Place(p.bind)), nil, now ~= "" and ("It points to %s now"):format(now) or nil)
+  end
   for _, who in ipairs(t.summoned) do
     if who == 1 then line("Wait for the summon") end
   end
@@ -239,4 +242,3 @@ ns.On("loot", function(_, _, on)
 end)
 ns.Game("PLAYER_ENTERING_WORLD", function() C_Timer.After(2, soon) end)
 ns.Game("ZONE_CHANGED_NEW_AREA", soon)
-ns.Game("HEARTHSTONE_BOUND", soon)

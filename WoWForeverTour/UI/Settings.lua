@@ -53,7 +53,7 @@ ns.On("ready", function()
   text:SetSpacing(3)
   text:SetText("Plans the fastest way to every dungeon boss that drops Tarnished Undermine Reals. All its options are in its own window.")
   U.Button(page, "Open World Tour", 160, function()
-    HideUIPanel(SettingsPanel)
+    if not InCombatLockdown() then HideUIPanel(SettingsPanel) end -- addons can't close it in a fight
     ns.Open()
   end):SetPoint("TOPLEFT", 14, -104)
   local y = 150

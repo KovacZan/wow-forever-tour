@@ -2,7 +2,7 @@
 local _, ns = ...
 local U, W = ns.UI, ns.Words
 
--- Where the pictures of the two maps sit in the world, and which 480 of their 1002 columns are not just sea.
+-- Where the pictures of the two maps sit in the world in Classic, and which 480 of their 1002 columns are not just sea.
 local LAND = {
   [1] = { map = 1414, left = 260, at = 0, north = 12799.9, south = -11733.3, west = 17066.6, east = -19733.21 }, -- Kalimdor
   [0] = { map = 1415, left = 290, at = 480, north = 7466.6, south = -16000, west = 16000, east = -19199.9 }, -- Eastern Kingdoms
@@ -15,19 +15,36 @@ local COLOR = {
   jump = { 0.86, 0.7, 1 }, -- hearthstone, portal, Astral Recall
 }
 
---- Put the pictures of one map into `canvas`. They come in tiles of 256 pixels.
+--- Forever has new land and new pictures of these maps: ask the game where they sit in the world.
+local function survey()
+  for c, land in pairs(LAND) do
+    local on, a = C_Map.GetWorldPosFromMapPos(land.map, CreateVector2D(0, 0))
+    local _, b = C_Map.GetWorldPosFromMapPos(land.map, CreateVector2D(0.5, 0.5)) -- the far corner can be off in the game
+    if on == c and a and b and a.x > b.x and a.y > b.y then
+      -- The same strip of the world stays in sight.
+      local middle = land.west - (land.left + HALF / 2) / FULL * (land.west - land.east)
+      land.north, land.west = a.x, a.y
+      land.south, land.east = 2 * b.x - a.x, 2 * b.y - a.y
+      local left = (land.west - middle) / (land.west - land.east) * FULL - HALF / 2
+      land.left = math.min(FULL - HALF, math.max(0, left))
+    end
+  end
+end
+
+--- Put the pictures of one map into `canvas`. They come in tiles, and can be larger than the canvas.
 local function paint(canvas, map)
   local layers, tiles = C_Map.GetMapArtLayers(map), C_Map.GetMapArtLayerTextures(map, 1)
   local info = layers and layers[1]
   if not info or not tiles then return end
   local cols = math.ceil(info.layerWidth / info.tileWidth)
   local rows = math.ceil(info.layerHeight / info.tileHeight)
+  local wide, tall = info.tileWidth * FULL / info.layerWidth, info.tileHeight * TALL / info.layerHeight
   local made = {}
   for row = 1, rows do
     for col = 1, cols do
       local i = (row - 1) * cols + col
       local t = canvas:CreateTexture(nil, "BACKGROUND")
-      t:SetSize(info.tileWidth, info.tileHeight)
+      t:SetSize(wide, tall)
       t:SetTexture(tiles[i], nil, nil, "TRILINEAR")
       if col > 1 then
         t:SetPoint("TOPLEFT", made[i - 1], "TOPRIGHT")
@@ -47,6 +64,7 @@ function ns.TourMap(parent, width, onPin, onOver)
   local k = width / WIDE
   local map = U.Panel(parent, width + 6, TALL * k + 6, true)
   map.bg:SetColorTexture(0.05, 0.13, 0.17)
+  survey()
   for _, land in pairs(LAND) do
     local cut = CreateFrame("Frame", nil, map)
     cut:SetSize(HALF * k, TALL * k)

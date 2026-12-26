@@ -59,9 +59,9 @@ local CHARACTER = {
   party = true, -- take the classes from the party
   resetAt = 0,
 }
--- And what may be missing: where the windows are, and everything about today.
+-- And what may be missing: where the windows are, the inn of your hearthstone, and everything about today.
 local KIND = {
-  place = "table", trackerPlace = "table", folded = "boolean",
+  place = "table", trackerPlace = "table", folded = "boolean", inn = "table",
   clock = "number", began = "number", morning = "table", track = "boolean", shy = "boolean", met = "boolean",
 }
 

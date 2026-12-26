@@ -189,6 +189,9 @@ return function(here, ui, lists)
     faction = "Horde", class = "WARRIOR", party = {}, raid = false, instance = { "", "none", 0, "", 5, 0, false, 0, 0 },
     map = 1411, at = { 0.5, 0.5 }, spot = { 1, 1676, -4430 }, bind = "Orgrimmar", hour = { 19, 0 }, held = 12, items = {}, combat = false,
     reset = 20000, server = 1766700000, cvars = {}, said = {}, sounds = {}, loot = {}, waypoint = nil, menus = {},
+    -- The pictures of the two continents: how large they are in pixels, and for each map the continent, its north and west
+    -- end, its height and its width in yards. These are the numbers of Classic.
+    picture = { 1002, 668 }, lands = { [1414] = { 1, 12799.9, 17066.6, 24533.2, 36799.81 }, [1415] = { 0, 7466.6, 16000, 23466.6, 35199.9 } },
   }
   local world = M.world
   local secret = setmetatable({}, { __mode = "k" })
@@ -278,7 +281,7 @@ return function(here, ui, lists)
   game.IsInGroup = function() return #world.party > 0 or world.raid end
   game.IsInRaid = function() return world.raid end
   game.GetInstanceInfo = function() return unpack(world.instance) end
-  game.GetBindLocation = function() return world.bind end
+  game.GetBindLocation = function() return world.bind or "" end
   game.GetServerTime = function() return world.server + math.floor(M.time) end
   game.GetGameTime = function() return world.hour[1], world.hour[2] end
   game.GetNumLootItems = function() return #world.loot end
@@ -361,22 +364,33 @@ return function(here, ui, lists)
     GetPlayerMapPosition = function()
       if world.at then return G.CreateVector2D(world.at[1], world.at[2]) end
     end,
-    GetWorldPosFromMapPos = function() return world.spot[1], G.CreateVector2D(world.spot[2], world.spot[3]) end,
+    GetWorldPosFromMapPos = function(map, at)
+      local x, y = at:GetXY()
+      local land = world.lands[map]
+      if land then return land[1], G.CreateVector2D(land[2] - y * land[4], land[3] - x * land[5]) end
+      return world.spot[1], G.CreateVector2D(world.spot[2], world.spot[3])
+    end,
     GetMapInfo = function(id) return { mapID = id, name = "Map " .. id, mapType = 3, parentMapID = 947 } end,
     CanSetUserWaypointOnMap = function() return world.noWaypoints ~= true end,
     SetUserWaypoint = function(p)
       assert(p.uiMapID and p.position, "SetUserWaypoint needs a UiMapPoint")
-      world.waypoint = { p.uiMapID, p.position:GetXY() }
+      world.waypoint, world.marker = { p.uiMapID, p.position:GetXY() }, false
+      return true
     end,
     GetMapArtLayers = function(id)
-      return { { layerWidth = 1002, layerHeight = 668, tileWidth = 256, tileHeight = 256, minScale = 0.7, maxScale = 1.5, additionalZoomSteps = 0 } }
+      return { { layerWidth = world.picture[1], layerHeight = world.picture[2], tileWidth = 256, tileHeight = 256, minScale = 0.7, maxScale = 1.5, additionalZoomSteps = 0 } }
     end,
     GetMapArtLayerTextures = function(id, layer)
       local out = {}
-      for i = 1, 12 do out[i] = ("Interface\\WorldMap\\%s\\%s%d"):format(id == 1414 and "Kalimdor" or "Azeroth", id == 1414 and "Kalimdor" or "Azeroth", i) end
+      for i = 1, math.ceil(world.picture[1] / 256) * math.ceil(world.picture[2] / 256) do out[i] = ("Interface\\WorldMap\\%s\\%s%d"):format(id == 1414 and "Kalimdor" or "Azeroth", id == 1414 and "Kalimdor" or "Azeroth", i) end
       return out
     end,
   }
+  -- The marker on the screen that points to the pin on the map.
+  C.C_SuperTrack = { SetSuperTrackedUserWaypoint = function(on)
+    if type(on) ~= "boolean" then error("SetSuperTrackedUserWaypoint needs true or false", 2) end
+    world.marker = on and world.waypoint ~= nil
+  end }
   C.C_AddOns = {
     IsAddOnLoaded = function(name) return M.loaded[name] or false, M.loaded[name] or false end,
     LoadAddOn = function(name) return M.Load(name) end,
