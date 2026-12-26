@@ -45,6 +45,10 @@ Click one of your five to change the class or the mount. A right click on a dung
 
 The credits for the players are in `WoWForeverTour/Credits.txt`, with the license of InFlight.
 
+## License
+
+The addon is under the [MIT License](LICENSE). What others made is not part of that and keeps its own license: everything under [Credits](#credits), such as the icon (CC BY 3.0) and the data worked out from cmangos classic-db (GPL-3.0). Names and pictures from the game belong to Blizzard Entertainment.
+
 A fan project. Not affiliated with Blizzard Entertainment.
 
 To work on the addon, see [DEVELOPMENT.md](DEVELOPMENT.md).
