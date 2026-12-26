@@ -639,6 +639,25 @@ test("reals-tab", function()
   quiet("reals")
 end)
 
+--- Guides don't agree about the most Reals you can hold. The game knows it.
+test("reals-cap", function()
+  login({ held = 200, cap = 250 })
+  open("reals")
+  local W = WoWForeverTourFrame
+  check(find("200 of 250", W), "the limit of the game")
+  check(find("Yes. You can hold 250 Reals, and what you loot above that is lost.", W), "also in the rules")
+  look("reals", W)
+  open("tour")
+  local warned
+  for _, o in ipairs(texts(W)) do warned = warned or plain(o):find("You pass 250 Reals at [%w ]+%. You can't hold more, so spend some first") end
+  check(warned, "a warning before it")
+  look("tour", W)
+  C_CurrencyInfo.GetCurrencyInfo = function() end
+  open("reals")
+  check(find("0 of 165", W), "the game doesn't know the currency", ns.Held(), ns.Cap())
+  quiet("cap")
+end)
+
 test("gold-tab", function()
   login()
   open("gold")
@@ -1514,7 +1533,7 @@ for seed = 1, MONKEYS or 4 do
         what = "group " .. #party
       elseif dice <= 90 then
         M.world.hour = { math.random(0, 23), math.random(0, 59) }
-        M.world.held = math.random(0, 250)
+        M.world.held, M.world.cap = math.random(0, 250), any({ 0, 250 })
         M.Event("CURRENCY_DISPLAY_UPDATE", ns.REAL, M.world.held, 1)
         what = "purse and time"
       elseif dice <= 93 then

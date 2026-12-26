@@ -187,7 +187,7 @@ return function(here, ui, lists)
   --- What the tests can change.
   M.world = {
     faction = "Horde", class = "WARRIOR", party = {}, raid = false, instance = { "", "none", 0, "", 5, 0, false, 0, 0 },
-    map = 1411, at = { 0.5, 0.5 }, spot = { 1, 1676, -4430 }, bind = "Orgrimmar", hour = { 19, 0 }, held = 12, items = {}, combat = false,
+    map = 1411, at = { 0.5, 0.5 }, spot = { 1, 1676, -4430 }, bind = "Orgrimmar", hour = { 19, 0 }, held = 12, cap = 0, items = {}, combat = false,
     reset = 20000, server = 1766700000, cvars = {}, said = {}, sounds = {}, loot = {}, waypoint = nil, menus = {},
     -- The pictures of the two continents: how large they are in pixels, and for each map the continent, its north and west
     -- end, its height and its width in yards. These are the numbers of Classic.
@@ -346,7 +346,7 @@ return function(here, ui, lists)
   C.C_DateAndTime = { GetSecondsUntilDailyReset = function() return world.reset end }
   C.C_CurrencyInfo = { GetCurrencyInfo = function(id)
     if type(id) ~= "number" then error("GetCurrencyInfo needs a number", 2) end
-    return { quantity = world.held, name = "Tarnished Undermine Real" }
+    return { quantity = world.held, maxQuantity = world.cap, useTotalEarnedForMaxQty = false, name = "Tarnished Undermine Real" }
   end }
   C.C_Item = { GetItemCount = function(id)
     if type(id) ~= "number" then error("GetItemCount needs a number", 2) end

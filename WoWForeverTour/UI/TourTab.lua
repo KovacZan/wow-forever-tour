@@ -374,6 +374,7 @@ local function notes(p)
     if p.start ~= "" then out[1] = out[1] .. (" Meet in |cffffd100%s|r."):format(W.Place(p.start)) end
   end
   local purse = ns.Held()
+  local cap, sure = ns.Cap()
   for _, s in ipairs(p.stops) do
     -- What you looted here today is in the purse already.
     for _, q in ipairs(s.stop.parts) do
@@ -381,8 +382,8 @@ local function notes(p)
         if not ns.Looted(q.run.id, step.id) then purse = purse + step.reals end
       end
     end
-    if purse > ns.CAP then
-      out[#out + 1] = ("You pass %d Reals at %s. Some guides give that as the limit, so spend some first."):format(ns.CAP, ns.PlaceOf(s.stop.loc).name)
+    if purse > cap then
+      out[#out + 1] = ("You pass %d Reals at %s. %s, so spend some first."):format(cap, ns.PlaceOf(s.stop.loc).name, sure and "You can't hold more" or "Some guides give that as the limit")
       break
     end
   end

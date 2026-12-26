@@ -9,7 +9,11 @@ local view
 local RULES = {
   { "How often does a boss pay?", "Once a day for each character. A second kill before the daily reset pays nothing. Everyone in the group loots their own." },
   { "Which bosses pay nothing?", "Rare spawns, the early bosses of Blackrock Depths, and a few who look as if they should, such as Quartermaster Zigris. The notes of each dungeon name those you can leave alone." },
-  { "Is there a cap?", "Yes, and Reals above it are lost. Older guides say 165, newer ones read 250 in the live game. Spend some before 165 and you are safe either way." },
+  { "Is there a cap?", function()
+    local cap, sure = ns.Cap()
+    if sure then return ("Yes. You can hold %d Reals, and what you loot above that is lost."):format(cap) end
+    return "Yes, and Reals above it are lost. Older guides say 165, newer ones read 250 in the live game. Spend some before 165 and you are safe either way."
+  end },
   { "Can you trade or sell them?", "No, they bind to your character and sit in the currency tab. You can sell some of what they buy, see the Gold tab." },
   { "Is there a quest for the first one?", "Pix Xizzix asks for one Real in Show Me the Money!, from level 55. Take it before your first run: players report that Reals you already have don't count." },
 }
@@ -114,16 +118,16 @@ local function build(f)
     local a = U.Text(sheet, "GameFontHighlightSmall", RIGHT - 16)
     a:SetPoint("TOPLEFT", 8, -y)
     a:SetSpacing(2)
-    a:SetText(q[2])
+    a:SetText(type(q[2]) == "function" and q[2]() or q[2])
     y = y + a:GetStringHeight() + 10
   end
   view.shop:Fit(y)
 end
 
 local function refresh()
-  local held = ns.Held()
-  view.purse:SetValue(math.min(1, held / ns.CAP))
-  view.purse.text:SetText(("%d of %d"):format(held, ns.CAP))
+  local held, cap = ns.Held(), (ns.Cap())
+  view.purse:SetValue(math.min(1, held / cap))
+  view.purse.text:SetText(("%d of %d"):format(held, cap))
   local got, all = ns.Today()
   view.today:SetValue(got / all)
   view.today.text:SetText(("%d of %d"):format(got, all))

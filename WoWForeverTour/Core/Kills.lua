@@ -2,7 +2,6 @@
 local _, ns = ...
 
 ns.REAL = 3469 -- currency: Tarnished Undermine Real
-ns.CAP = 165 -- the lowest limit that is reported, 250 is the highest
 
 local byEncounter, byNpc = {}, {}
 local steps = {} -- "wing:step" to the step
@@ -170,6 +169,13 @@ end
 function ns.Held()
   local info = C_CurrencyInfo.GetCurrencyInfo(ns.REAL)
   return info and info.quantity or 0
+end
+--- The most Reals you can hold, and true if the game says so. Guides give 165 or 250: without the game the lower one counts.
+function ns.Cap()
+  local info = C_CurrencyInfo.GetCurrencyInfo(ns.REAL)
+  local most = info and not info.useTotalEarnedForMaxQty and info.maxQuantity or 0
+  if most > 0 then return most, true end
+  return 165, false
 end
 ns.Game("CURRENCY_DISPLAY_UPDATE", function(id)
   if id == ns.REAL then ns.Fire("reals") end
