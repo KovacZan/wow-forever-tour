@@ -14,7 +14,7 @@ For World of Warcraft Forever, interface 16001. English only.
 | Tracker | A small list like the one for quests: the way to the next stop, and the bosses once you are inside. |
 | Minimap | A button on its border with the icon of the website. Click to open the window, right click for the options, drag to move it. It can be switched off in the options. |
 
-Bosses you kill are ticked off by themselves. The daily reset clears the ticks. When the party is full, the tour is planned for its classes.
+A boss is ticked off by himself as soon as his Real is in your purse. Bosses without a Real are ticked off when they die, and so is everybody while your purse is full. The daily reset clears the ticks. When the party is full, the tour is planned for its classes.
 
 ## Install
 

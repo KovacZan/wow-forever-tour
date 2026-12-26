@@ -937,6 +937,12 @@ local function enter(id)
 end
 local function guid(npc) return ("Creature-0-3110-289-2817-%d-000075EE3A"):format(npc) end
 
+--- Reals come into the purse.
+local function pay(n)
+  M.world.held = M.world.held + n
+  M.Event("CURRENCY_DISPLAY_UPDATE", ns.REAL, M.world.held, n)
+end
+
 test("loot", function()
   login()
   open("tour")
@@ -954,11 +960,15 @@ test("loot", function()
           enter(w.id)
           M.Event("ENCOUNTER_END", s.enc[1], s.n, 1, 5, 0)
           check(not ns.Looted(w.id, s.i), "a wipe is no kill", name_)
-          M.Event("ENCOUNTER_END", s.enc[1], s.n, 1, 5, 1)
-          check(ns.Looted(w.id, s.i), "by the encounter", name_)
-          ns.SetLooted(w.id, s.i, false)
-          M.Event("BOSS_KILL", s.enc[1], s.n)
-          check(ns.Looted(w.id, s.i), "by the kill", name_)
+          for _, event in ipairs({ "ENCOUNTER_END", "BOSS_KILL" }) do
+            ns.SetLooted(w.id, s.i, false)
+            for i, id in ipairs(s.enc) do
+              if not s.all or i % 2 == 1 then M.Event(event, id, s.n, 1, 5, 1) end
+            end
+            check(not ns.Looted(w.id, s.i), "dead, but his Real is still in the corpse", name_)
+            pay(s.r)
+            check(ns.Looted(w.id, s.i), "by the Real after " .. event, name_)
+          end
           ns.SetLooted(w.id, s.i, false)
         end
         if s.npc and s.npc[1] then
@@ -968,11 +978,15 @@ test("loot", function()
             check(not ns.Looted(w.id, s.i), "one of several is not enough", name_)
             for i = 2, #s.npc do M.Event("UNIT_DIED", guid(s.npc[i])) end
           end
+          check(not ns.Looted(w.id, s.i), "the mob is dead, the Real is not here", name_)
+          pay(s.r)
           check(ns.Looted(w.id, s.i), "by the mob", name_)
           ns.SetLooted(w.id, s.i, false)
           M.world.loot = {}
           for i, npc in ipairs(s.npc) do M.world.loot[i] = guid(npc) end
           M.Event("LOOT_OPENED", true, false)
+          check(not ns.Looted(w.id, s.i), "a look at the loot is not enough", name_)
+          pay(s.r)
           check(ns.Looted(w.id, s.i), "by the loot", name_)
           M.world.loot = {}
           ns.SetLooted(w.id, s.i, false)
@@ -1003,8 +1017,101 @@ test("loot", function()
   M.world.loot = { { guid(8901), guid(two[1].npc[1]), guid(two[2].npc[1]) }, guid(8902) }
   M.Event("LOOT_OPENED", true, false)
   M.world.loot = {}
+  check((ns.Today()) == 0, "not before the Reals are here")
+  pay(two[1].r + two[2].r)
   check(ns.Looted("brd", two[1].i) and ns.Looted("brd", two[2].i), "everything in the heap counts")
   for _, s in ipairs(two) do ns.SetLooted("brd", s.i, false) end
+
+  -- The first corpse stays closed: the Real is from the second one.
+  local a, b = two[1], two[2]
+  local function die(s) M.Event("UNIT_DIED", guid(s.npc[1])) end
+  local function open_(s)
+    M.world.loot = { guid(s.npc[1]) }
+    M.Event("LOOT_OPENED", true, false)
+    M.world.loot = {}
+  end
+  die(a) die(b)
+  pay(b.r)
+  check(ns.Looted("brd", b.i) and not ns.Looted("brd", a.i), "only the one you looted")
+  ns.SetLooted("brd", b.i, false)
+  -- And back to the first one, although the second died later.
+  die(b)
+  open_(a)
+  pay(a.r)
+  check(ns.Looted("brd", a.i) and not ns.Looted("brd", b.i), "the corpse says whose Real it is")
+  -- A Real somewhere else is not from him, and spending is no loot.
+  enter()
+  pay(1)
+  check(not ns.Looted("brd", b.i), "not outside")
+  enter("brd")
+  pay(-5)
+  check(not ns.Looted("brd", b.i), "not by spending")
+  pay(b.r)
+  check(ns.Looted("brd", b.i), "but by his own")
+  ns.FreshStart()
+  -- The Real is faster than the news.
+  pay(a.r)
+  die(a)
+  check(ns.Looted("brd", a.i), "Real first")
+  ns.FreshStart()
+  pay(a.r)
+  M.Wait(6)
+  die(a)
+  check(not ns.Looted("brd", a.i), "an old Real is not his")
+  ns.FreshStart()
+  -- A full purse takes no Reals.
+  M.world.cap = M.world.held
+  die(a)
+  check(ns.Looted("brd", a.i), "no Real can come")
+  ns.FreshStart()
+  -- Room for one of three.
+  local emperor
+  for _, s in ipairs(brd.steps) do if s.r > 1 then emperor = s end end
+  M.world.cap = M.world.held + 1
+  M.Event("BOSS_KILL", emperor.enc[1], emperor.n)
+  check(not ns.Looted("brd", emperor.i), "there is room")
+  pay(1)
+  check(ns.Looted("brd", emperor.i), "part of his Reals is enough")
+  M.world.cap = 0
+  ns.FreshStart()
+  -- Who has no Real is done when he is dead.
+  for _, w in ipairs(ns.Data.wings) do
+    for _, s in ipairs(w.steps) do
+      if s.r == 0 and s.npc and s.npc[1] then
+        enter(w.id)
+        for _, npc in ipairs(s.npc) do M.Event("UNIT_DIED", guid(npc)) end
+        check(ns.Looted(w.id, s.i), "no Real to wait for", s.n)
+      end
+    end
+  end
+  ns.FreshStart()
+  -- Two dragons, one Real: both have to die, whoever has it.
+  enter("st")
+  for _, s in ipairs(ns.Wing("st").steps) do
+    if s.all and s.r > 0 then
+      for _, first_ in ipairs({ 1, 3 }) do
+        local second = 4 - first_
+        for _, when in ipairs({ "first", "last" }) do
+          M.Event("ENCOUNTER_END", s.enc[first_], s.n, 1, 5, 1)
+          M.Event("BOSS_KILL", s.enc[first_ + 1], s.n)
+          -- The mob may be the other one in our lists: that doesn't make two.
+          M.Event("UNIT_DIED", guid(s.npc[second == 1 and 1 or 2]))
+          if when == "first" then pay(s.r) end
+          check(not ns.Looted("st", s.i), "one dragon is not two", s.n)
+          M.Event("BOSS_KILL", s.enc[second], s.n)
+          if when == "last" then
+            check(not ns.Looted("st", s.i), "the Real is missing", s.n)
+            pay(s.r)
+          end
+          check(ns.Looted("st", s.i), "both dragons", s.n, when)
+          ns.SetLooted("st", s.i, false)
+        end
+      end
+    end
+  end
+  quiet("reals and corpses")
+  ns.FreshStart()
+  settle()
 
   -- The clock follows the group.
   ns.Track(false)
