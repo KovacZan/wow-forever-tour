@@ -134,20 +134,24 @@ local function inside(p, w)
   local run = p.runs[w.id]
   local got, all = ns.Progress(w)
   headline(("%s  |cffffffff%d of %d|r"):format(w.name, got, all), w.id)
+  -- Somebody without a Real can't be ticked off. That one is behind you when a later boss is down,
+  -- and until then the boss after that is shown as well.
+  local past = 0
+  for i, q in ipairs(run.steps) do
+    if ns.Looted(w.id, q.id) then past = i end
+  end
   local first = true
   local info = P.StepsOf(w)
   for i, q in ipairs(run.steps) do
     local s = info[q.id]
     local pays = s.r > 0 or s.bonus
-    local down = ns.Looted(w.id, q.id)
     if q.pass then
       line(s.n .. ", leave alive", nil, nil, w.id, i)
-    elseif down then
+    elseif ns.Looted(w.id, q.id) or not pays and i < past then
       line(s.n, "done", nil, w.id, i)
     else
       local text = s.n .. (s.r > 1 and " x" .. s.r or not pays and " (no Real)" or "")
       line(text, first and "next" or nil, first and s.t or nil, w.id, i)
-      -- Somebody without a Real can't be ticked off, so the next one is shown as well.
       if pays then first = false end
     end
   end

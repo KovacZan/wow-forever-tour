@@ -1105,10 +1105,12 @@ test("tracker", function()
     check(s and s.instance == w.instance and lines():find(s.name, 1, true), "inside " .. w.id, lines())
   end
   enter("scholo")
+  check(lines():find("Blood Steward of Kirtonos (no Real)", 1, true) and lines():find("Kirtonos the Herald", 1, true), "the first one has no Real", lines())
   ns.SetLooted("scholo", ns.Wing("scholo").steps[2].i, true)
   M.Wait(0.3)
   look("one down", T)
   check(lines():find("1 of 13", 1, true), "one of thirteen", lines())
+  check(not lines():find("(no Real)", 1, true), "and the one before is behind you", lines())
   -- Fold it.
   local tall = T:GetHeight()
   click(T.fold)
