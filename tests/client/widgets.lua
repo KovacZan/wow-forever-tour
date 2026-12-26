@@ -662,6 +662,8 @@ return function(api, text)
       if name then
         M.files[name] = true
         d.coords = nil
+        -- The game stretches some art by rules of its own. The lists don't say which: this was seen in the game.
+        d.slice = name:find("^common%-button%-list%-") and "atlas" or nil
         if useSize then d.w, d.h = info.width, info.height end
         if info.tilesHorizontally then d.tileH = true end
         if info.tilesVertically then d.tileV = true end
@@ -674,6 +676,7 @@ return function(api, text)
       local n = select("#", ...)
       if n ~= 4 and n ~= 8 then error("SetTexCoord takes 4 or 8 numbers", 2) end
       for i = 1, n do number((select(i, ...)), "SetTexCoord") end
+      if D[o].slice == "atlas" then error("SetTexCoord: the game stretches this atlas by its own rules, a part of it comes out wrong", 2) end
       D[o].coords = { ... }
     end,
     GetTexCoord = function(o)

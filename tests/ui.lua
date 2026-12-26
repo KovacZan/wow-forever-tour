@@ -278,15 +278,29 @@ local function near(a, b, d) return math.abs(a - b) <= d end
 
 local TABS = { "tour", "dungeons", "reals", "gold", "options" }
 
---- The game stretches its art with a row. Its border must not get thicker with that, or run through the words.
---- `on` is what the art of a picked row has at the end of its name, "" is for every row.
+local GLOW = 131 -- the art of a picked row has a glow that ends here, seen from its left
+--- The game stretches its art with a row. Its border must not get thicker with that, or run through the words, and the
+--- light must be the same from left to right. `on` is what the art of a picked row has at the end of its name, "" is for
+--- every row.
 local function framed(what, on)
-  local atlas, count = "common-button-list-mid" .. on, 0
-  local art = M.Atlas(atlas)
+  local art, count = M.Atlas("common-button-list-mid" .. on), 0
+  --- The part of the art that a texture shows, in pixels: left, right, top, bottom.
+  local function part(o)
+    local c, W, H = M.data[o].coords, art.width, art.height
+    if M.data[o].file ~= art.file or not c then return end
+    local u, v = W / (art.rightTexCoord - art.leftTexCoord), H / (art.bottomTexCoord - art.topTexCoord)
+    local l, r = (c[1] - art.leftTexCoord) * u, (c[2] - art.leftTexCoord) * u
+    local t, b = (c[3] - art.topTexCoord) * v, (c[4] - art.topTexCoord) * v
+    if math.min(l, r) > -0.01 and math.max(l, r) < W + 0.01 and t > -0.01 and b < H + 0.01 then return math.min(l, r), math.max(l, r), t, b end
+  end
   for _, f in ipairs(M.frames) do
-    local parts = {}
+    local parts, light = {}, nil
     for _, o in ipairs(M.Visible(f) and M.data[f].regions or {}) do
-      if M.data[o].shown and M.data[o].atlas == atlas then parts[#parts + 1] = o end
+      local d = M.data[o]
+      if d.shown and d.layer ~= "HIGHLIGHT" then
+        if part(o) then parts[#parts + 1] = o end
+        if d.fill and d.blend == "ADD" then light = o end
+      end
     end
     if parts[1] then
       count = count + 1
@@ -294,12 +308,17 @@ local function framed(what, on)
       local L, B, R, T = M.Rect(f)
       for _, o in ipairs(parts) do
         local l, b, r, t = M.Rect(o)
-        local u0, u1, v0, v1 = unpack(M.data[o].coords or { 0, 1, 0, 1 })
-        check(u0 > 0 and u1 < 1 or near(r - l, (u1 - u0) * art.width * k, 0.01), what .. ": a border that is stretched in width", r - l)
-        check(v0 > 0 and v1 < 1 or near(t - b, (v1 - v0) * art.height * k, 0.01), what .. ": a border that is stretched in height", t - b)
+        local x0, x1, y0, y1 = part(o)
+        check(x0 > 5 and x1 < art.width - 5 or near(r - l, (x1 - x0) * k, 0.01), what .. ": a border that is stretched in width", r - l)
+        check(y0 > 5 and y1 < art.height - 5 or near(t - b, (y1 - y0) * k, 0.01), what .. ": a border that is stretched in height", t - b)
+        check(on == "" or x0 > GLOW, what .. ": a part with the glow in it", x0)
         area = area + (r - l) * (t - b)
       end
       check(near(area, (R - L) * (T - B), 0.1), what .. ": the art fills the row", area)
+      if on ~= "" then
+        local l, b, r, t = M.Rect(light)
+        check(near(l - L, 4 * k, 0.01) and near(R - r, 4 * k, 0.01) and near(b - B, 4 * k, 0.01) and near(T - t, 4 * k, 0.01), what .. ": the light is inside the frame", l)
+      end
       for _, o in ipairs(texts(f)) do
         local l, b, r, t = ink(o)
         check(l > L + 6 * k and r < R - 6 * k and b > B + 6 * k and t < T - 5 * k, what .. ": words on the border", plain(o), l - L, B - b, R - r, T - t)
@@ -373,6 +392,39 @@ for _, id in ipairs(TABS) do
     look(id .. " after all clicks", W)
   end)
 end
+
+--- The mouse lights up a row a little. A picked row looks the same with it and without it.
+test("rows", function()
+  login({ art = "c60" })
+  open("dungeons")
+  ns.OpenWing("scholo", 3)
+  settle()
+  local function light(f)
+    local all = 0
+    for _, q in ipairs(M.Scene(f)) do
+      if q.add then all = all + q.alpha end
+    end
+    return all
+  end
+  local picked, other = 0, 0
+  for _, f in ipairs(M.frames) do
+    if M.Visible(f) and f.Pick then
+      M.Hover(nil)
+      local calm = light(f)
+      M.Hover(f)
+      if calm > 0 then
+        picked = picked + 1
+        check(near(light(f), calm, 0.01), "a picked row stays as it is", calm, light(f))
+      else
+        other = other + 1
+        check(light(f) > 0, "the mouse lights up a row", light(f))
+      end
+    end
+  end
+  M.Hover(nil)
+  check(picked == 2 and other > 10, "the dungeon and the boss are picked", picked, other)
+  quiet("rows")
+end)
 
 test("tour-tab", function()
   login({ class = "MAGE" })

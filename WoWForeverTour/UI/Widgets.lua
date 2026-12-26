@@ -218,42 +218,57 @@ local ROW = "common-button-list-mid" -- the art of the group finder for its list
 local CORNER = 12 -- of that art, in its own pixels
 local FIRST, LAST = { 0, CORNER, -CORNER }, { CORNER, -CORNER, 0 }
 
---- An atlas in nine pieces. The game would stretch its border along with the rest: here the corners keep their shape,
---- and only what is between them stretches.
+--- An atlas in nine pieces: the corners keep their shape at any height, and only what is between them stretches.
+--- The game has rules of its own for this art. They are made for rows of one height, and break the light of a picked row
+--- apart in others. The file behind the atlas has none, so take the pieces from there.
+--- A picked row also has a glow on its left, which would end somewhere in the middle of a wide row. So take the right side
+--- only, where the light is even: mirrored it is the left side too, and the part next to the corners is the middle.
 local function pieces(parent, layer, atlas)
   local info = C_Texture.GetAtlasInfo(atlas)
-  local x, y = CORNER / info.width, CORNER / info.height
-  local u, v = { 0, x, 1 - x, 1 }, { 0, y, 1 - y, 1 }
+  local r, t, b = info.rightTexCoord, info.topTexCoord, info.bottomTexCoord
+  local x, y = CORNER / info.width * (r - info.leftTexCoord), CORNER / info.height * (b - t)
+  local from, to = { r, r - 2 * x, r - x }, { r - x, r - x, r }
+  local v = { t, t + y, b - y, b }
   local out = {}
   for row = 1, 3 do
     for col = 1, 3 do
-      local t = parent:CreateTexture(nil, layer)
-      t:SetAtlas(atlas)
-      t:SetTexCoord(u[col], u[col + 1], v[row], v[row + 1])
-      t:SetPoint("TOPLEFT", parent, (row < 3 and "TOP" or "BOTTOM") .. (col < 3 and "LEFT" or "RIGHT"), FIRST[col], -FIRST[row])
-      t:SetPoint("BOTTOMRIGHT", parent, (row < 2 and "TOP" or "BOTTOM") .. (col < 2 and "LEFT" or "RIGHT"), LAST[col], -LAST[row])
-      out[#out + 1] = t
+      local p = parent:CreateTexture(nil, layer)
+      p:SetTexture(info.file or info.filename)
+      p:SetTexCoord(from[col], to[col], v[row], v[row + 1])
+      p:SetPoint("TOPLEFT", parent, (row < 3 and "TOP" or "BOTTOM") .. (col < 3 and "LEFT" or "RIGHT"), FIRST[col], -FIRST[row])
+      p:SetPoint("BOTTOMRIGHT", parent, (row < 2 and "TOP" or "BOTTOM") .. (col < 2 and "LEFT" or "RIGHT"), LAST[col], -LAST[row])
+      out[#out + 1] = p
     end
   end
   return out
 end
 
---- A row of a list, in the style of the group finder: background, highlight, and `row:Pick(on)`. It can have any height.
+--- A row of a list, in the style of the group finder. It can have any height. `row:Pick(on)` lights it up, and the mouse
+--- does the same a little, but not to a picked row.
 function U.Row(parent, width, height)
   local b = CreateFrame("Button", nil, parent)
   b:SetSize(width, height)
-  local function art(layer, atlas, r, g, blue, a)
-    if U.Has(ROW) then return pieces(b, layer, atlas) end
-    local t = U.Fill(b, layer, r, g, blue, a)
-    t:SetAllPoints()
-    return { t }
+  local new = U.Has(ROW)
+  if new then pieces(b, "BACKGROUND", ROW) else U.Fill(b, "BACKGROUND", 0, 0, 0, 0.35):SetAllPoints() end
+  --- The golden frame of the game, and inside of it the same light everywhere.
+  local function light(layer, alpha)
+    local parts = new and pieces(b, layer, ROW .. "-selected") or {}
+    local inside, edge = U.Fill(b, layer, 1, 0.83, 0.03, new and 0.08 or 0.2), new and 4 or 0
+    inside:SetPoint("TOPLEFT", edge, -edge)
+    inside:SetPoint("BOTTOMRIGHT", -edge, edge)
+    parts[#parts + 1] = inside
+    for _, t in ipairs(parts) do
+      t:SetBlendMode("ADD")
+      t:SetAlpha(alpha)
+    end
+    return parts
   end
-  art("BACKGROUND", ROW, 0, 0, 0, 0.35)
-  local on, over = art("BORDER", ROW .. "-selected", 0.9, 0.7, 0.1, 0.22), art("HIGHLIGHT", ROW .. "-hover", 1, 1, 1, 0.08)
-  for _, t in ipairs(on) do t:SetBlendMode("ADD") end
-  for _, t in ipairs(over) do t:SetBlendMode("ADD") end
+  local on, over = light("BORDER", 1), light("HIGHLIGHT", 0.4)
   function b:Pick(now)
-    for _, t in ipairs(on) do t:SetShown(now) end
+    for i, t in ipairs(on) do
+      t:SetShown(now)
+      over[i]:SetShown(not now)
+    end
   end
   b:Pick(false)
   return b
