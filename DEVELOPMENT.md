@@ -45,6 +45,9 @@ It can't tell what only the game knows, such as the way a picture looks on your 
 
 ## Builds
 
-GitHub runs all tests and packs the addon on every push, to any branch. The zip is on the page of the run in the [Actions tab](https://github.com/KovacZan/wow-forever-tour/actions), under Artifacts, with the version and the commit in its name. If a test fails, there is no zip.
+GitHub runs all tests on every push, to any branch. On `main`, if they pass, it also:
+
+- packs the addon and keeps the zip on the page of the run in the [Actions tab](https://github.com/KovacZan/wow-forever-tour/actions), under Artifacts, with the version and the commit in its name.
+- publishes the zip as a [release](https://github.com/KovacZan/wow-forever-tour/releases), if the version in `WoWForeverTour/WoWForeverTour.toc` has none yet. So raise the version to release.
 
 The two repositories about the game are fixed to one commit each in `.github/workflows/build.yml`. After a game patch, put newer commits there.
