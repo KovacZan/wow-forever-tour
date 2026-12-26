@@ -42,3 +42,9 @@ It can't tell what only the game knows, such as the way a picture looks on your 
 ## Pack a zip
 
 `tools/pack.sh` packs the addon as it is in the last commit into `dist/WoWForeverTour-<version>.zip`. Unpacked into `World of Warcraft\_forever_\Interface\AddOns\`, it is ready to play. `WoWForeverTour/Credits.txt` has to stay in the zip.
+
+## Builds
+
+GitHub runs all tests and packs the addon on every push, to any branch. The zip is on the page of the run in the [Actions tab](https://github.com/KovacZan/wow-forever-tour/actions), under Artifacts, with the version and the commit in its name. If a test fails, there is no zip.
+
+The two repositories about the game are fixed to one commit each in `.github/workflows/build.yml`. After a game patch, put newer commits there.
